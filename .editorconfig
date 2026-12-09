@@ -1,0 +1,51 @@
+# EditorConfig is awesome: https://EditorConfig.org
+
+# top-most EditorConfig file
+root = true
+
+# Defaults for new file types.
+[*]
+indent_style = space
+indent_size = 2
+max_line_length = 80
+end_of_line = lf
+charset = utf-8
+trim_trailing_whitespace = true
+insert_final_newline = true
+
+# Existing upstream formats keep their current conventions.
+[*.py]
+indent_size = 4
+max_line_length = off
+
+[*.ps1]
+indent_size = 4
+max_line_length = off
+
+[*.sh]
+indent_style = space
+indent_size = 2
+max_line_length = off
+
+[*.{json,yml,yaml}]
+max_line_length = off
+
+[*.toml]
+indent_size = 4
+max_line_length = off
+
+[*.{md,markdown}]
+trim_trailing_whitespace = false
+max_line_length = off
+
+[*.{txt,html}]
+max_line_length = off
+
+[{Makefile, GNUmakefile, *.mk}]
+indent_style = tab
+
+[*.go]
+indent_style = tab
+
+[*.{bat,cmd}]
+end_of_line = crlf
