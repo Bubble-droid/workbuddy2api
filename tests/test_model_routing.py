@@ -526,7 +526,8 @@ def test_admin_model_routing_exposes_packaged_model_metadata(tmp_path, monkeypat
     from codebuddy_proxy.admin_api import create_admin_router
     import codebuddy_proxy.model_routing as routing
 
-    async def candidates(app, manager, refresh=False):
+    async def candidates(app, manager, refresh=False, **kwargs):
+        assert kwargs.get('include_metadata') is True
         return {
             'glm-5.2': [{'provider': 'workbuddy', 'account_id': 'w', 'label': 'WB', 'backend': 'domestic'}],
             'gpt-5': [{'provider': 'trae', 'account_id': 't', 'label': 'Trae', 'backend': 'trae-cn'}],
@@ -557,12 +558,62 @@ def test_admin_model_routing_exposes_packaged_model_metadata(tmp_path, monkeypat
     assert metadata['gpt-5']['name'] == 'GPT-5'
 
 
+def test_admin_model_routing_prefers_live_catalog_metadata(tmp_path, monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from codebuddy_proxy.admin_api import create_admin_router
+    import codebuddy_proxy.model_routing as routing
+
+    live = {
+        'id': 'hy4std',
+        'display_name': 'Hy4',
+        'owned_by': 'j',
+        'description': '最新旗舰模型，Agent与多模专长',
+        'context_window': 960_000,
+        'max_context_window': 64_000,
+        'default_reasoning_level': 'high',
+        'supported_reasoning_levels': [{'effort': 'low', 'description': 'low'},
+                                       {'effort': 'high', 'description': 'high'}],
+        'input_modalities': ['text', 'image'],
+        'supports_parallel_tool_calls': True,
+    }
+
+    async def candidates(app, manager, refresh=False, **kwargs):
+        assert kwargs.get('include_metadata') is True
+        return {
+            'hy4std': [{'provider': 'workbuddy', 'account_id': 'w', 'label': 'WB',
+                        'backend': 'global', 'metadata': live}],
+            'sparse': [{'provider': 'workbuddy', 'account_id': 'w', 'label': 'WB',
+                        'backend': 'global', 'metadata': {'id': 'sparse'}}],
+        }, 0
+
+    monkeypatch.setattr(routing, 'list_candidates', candidates)
+    manager = SimpleNamespace(store=SimpleNamespace(root=tmp_path, list_accounts=lambda: []),
+                              trae_accounts=SimpleNamespace(snapshot=lambda: {'accounts': []}))
+    app = FastAPI()
+    app.include_router(create_admin_router(lambda: manager))
+    with TestClient(app, base_url='http://localhost', client=('127.0.0.1', 1234)) as client:
+        data = client.get('/admin/api/model-routing').json()
+
+    assert data['models']['hy4std'][0] == {'provider': 'workbuddy', 'account_id': 'w',
+                                           'label': 'WB', 'backend': 'global'}
+    info = data['model_metadata']['hy4std']
+    assert info['name'] == 'Hy4'
+    assert info['vendor'] == 'j'
+    assert info['description_zh'] == '最新旗舰模型，Agent与多模专长'
+    assert (info['max_input'], info['max_output']) == (960_000, 64_000)
+    assert info['capabilities'] == {'images': True, 'tools': True, 'reasoning': True}
+    assert info['default_effort'] == 'high'
+    assert info['reasoning_levels'] == ['low', 'high']
+    assert 'sparse' not in data['model_metadata']
+
+
 def test_admin_only_accepts_offered_account_model_pair(tmp_path, monkeypatch):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
     from codebuddy_proxy.admin_api import create_admin_router
     import codebuddy_proxy.model_routing as routing
-    async def candidates(app, manager, refresh=False):
+    async def candidates(app, manager, refresh=False, **kwargs):
         return {'shared':[{'provider':'trae','account_id':'t'}]}, 0
     monkeypatch.setattr(routing, 'list_candidates', candidates)
     manager = SimpleNamespace(store=SimpleNamespace(root=tmp_path, list_accounts=lambda: []),

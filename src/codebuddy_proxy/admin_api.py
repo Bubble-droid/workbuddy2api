@@ -406,21 +406,74 @@ def _lookup_packaged_model(
     return None
 
 
-def _compact_model_metadata(model: dict[str, Any]) -> dict[str, Any]:
-    """Return only the descriptive fields the admin dialog renders."""
+_PROVIDER_VENDORS = {
+    "workbuddy": "WorkBuddy",
+    "workbuddy-cn": "WorkBuddy",
+    "trae": "Trae",
+    "loomy": "Loomy",
+    "dumate": "DuMate",
+    "codearts": "CodeArts Agent",
+    "codebuddy": "CodeBuddy",
+}
+
+
+def _first_string(*values: Any) -> str | None:
+    for value in values:
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return None
+
+
+def _first_number(model: dict[str, Any], *keys: str) -> int | float | None:
+    for key in keys:
+        value = model.get(key)
+        if _finite_number(value):
+            return value
+    return None
+
+
+def _reasoning_levels(model: dict[str, Any]) -> list[str]:
+    levels: list[str] = []
+
+    def add(value: Any) -> None:
+        if isinstance(value, dict):
+            value = value.get("effort") or value.get("level")
+        if isinstance(value, str) and value.strip() and value.strip() not in levels:
+            levels.append(value.strip())
 
     reasoning = model.get("reasoning")
-    levels: list[str] = []
-    default_effort = None
     if isinstance(reasoning, dict):
         supported = reasoning.get("supportedEfforts")
         if isinstance(supported, list):
-            levels.extend(item for item in supported if isinstance(item, str))
-        effort = reasoning.get("effort") or reasoning.get("defaultEffort")
-        if isinstance(effort, str) and effort:
-            default_effort = effort
-            if effort not in levels:
-                levels.insert(0, effort)
+            for item in supported:
+                add(item)
+        add(reasoning.get("effort") or reasoning.get("defaultEffort"))
+    for item in model.get("supported_reasoning_levels") or []:
+        add(item)
+    for item in model.get("reasoning_efforts") or []:
+        add(item)
+    return levels[:16]
+
+
+def _compact_model_metadata(model: dict[str, Any]) -> dict[str, Any]:
+    """Return only the descriptive fields the admin dialog renders.
+
+    The packaged resources and live provider catalogs use different field names
+    (``maxInputTokens`` vs ``context_window``, ``descriptionZh`` vs
+    ``description``, and so on), so both shapes are normalized here.
+    """
+
+    providers = _PROVIDER_VENDORS
+    reasoning = model.get("reasoning")
+    reasoning_config = reasoning if isinstance(reasoning, dict) else {}
+    levels = _reasoning_levels(model)
+    default_effort = _first_string(
+        model.get("default_reasoning_level"),
+        model.get("default_reasoning_effort"),
+        reasoning_config.get("defaultEffort"),
+        reasoning_config.get("effort"),
+    )
+    modalities = model.get("input_modalities")
     defaults = {
         key: model[key]
         for key in ("temperature", "top_p", "top_k", "repetition_penalty")
@@ -428,31 +481,58 @@ def _compact_model_metadata(model: dict[str, Any]) -> dict[str, Any]:
     }
     tags = model.get("tags")
     return {
-        "id": model.get("id"),
-        "name": model.get("name") if isinstance(model.get("name"), str) else model.get("id"),
-        "vendor": model.get("vendor") if isinstance(model.get("vendor"), str) else "",
-        "credits": model.get("credits") if isinstance(model.get("credits"), str) else None,
-        "description_zh": model.get("descriptionZh") if isinstance(model.get("descriptionZh"), str) else None,
-        "description_en": model.get("descriptionEn") if isinstance(model.get("descriptionEn"), str) else None,
-        "max_input": model.get("maxInputTokens") if _finite_number(model.get("maxInputTokens")) else None,
-        "max_output": model.get("maxOutputTokens") if _finite_number(model.get("maxOutputTokens")) else None,
-        "max_allowed_size": model.get("maxAllowedSize") if _finite_number(model.get("maxAllowedSize")) else None,
+        "id": _first_string(model.get("id")),
+        "name": _first_string(model.get("name"), model.get("display_name"), model.get("id")),
+        "vendor": _first_string(model.get("vendor"), model.get("owned_by"))
+        or providers.get(model.get("id")) or "",
+        "credits": _first_string(model.get("credits"), model.get("credit")),
+        "description_zh": _first_string(model.get("descriptionZh"), model.get("description")),
+        "description_en": _first_string(model.get("descriptionEn")),
+        "max_input": _first_number(model, "maxInputTokens", "max_input", "context_window", "context_length", "context_length_max"),
+        "max_output": _first_number(model, "maxOutputTokens", "max_output", "max_context_window"),
+        "max_allowed_size": _first_number(model, "maxAllowedSize", "max_allowed_size"),
         "capabilities": {
-            "images": bool(model.get("supportsImages")),
-            "tools": bool(model.get("supportsToolCall")),
-            "reasoning": bool(model.get("supportsReasoning")) or isinstance(reasoning, dict),
+            "images": bool(
+                model.get("supportsImages") or model.get("images") or model.get("supports_images") or model.get("is_vl")
+                or (isinstance(modalities, list) and "image" in modalities)
+            ),
+            "tools": bool(
+                model.get("supportsToolCall") or model.get("supportsTools") or model.get("tool_call")
+                or model.get("supports_parallel_tool_calls")
+            ),
+            "reasoning": bool(
+                model.get("supportsReasoning") or model.get("is_reasoning") or reasoning is True
+                or isinstance(reasoning, dict) or default_effort or levels
+                or model.get("supported_reasoning_levels") or model.get("reasoning_efforts")
+            ),
         },
-        "reasoning_levels": levels[:16],
+        "reasoning_levels": levels,
         "default_effort": default_effort,
-        "only_reasoning": model.get("onlyReasoning") is True,
+        "only_reasoning": model.get("onlyReasoning") is True or model.get("only_reasoning") is True,
         "defaults": defaults,
         "tags": [tag for tag in tags if isinstance(tag, str)][:16] if isinstance(tags, list) else [],
-        "is_default": model.get("isDefault") is True,
+        "is_default": model.get("isDefault") is True or model.get("is_default") is True,
     }
 
 
+def _has_model_details(metadata: dict[str, Any]) -> bool:
+    name = metadata.get("name")
+    return bool(
+        metadata.get("description_zh") or metadata.get("description_en") or metadata.get("credits")
+        or metadata.get("max_input") or metadata.get("max_output") or metadata.get("max_allowed_size")
+        or metadata.get("reasoning_levels") or metadata.get("tags")
+        or (name and name != metadata.get("id"))
+    )
+
+
 def _routing_model_metadata(models: Any) -> dict[str, dict[str, Any]]:
-    """Describe routed models without embedding per-account catalog payloads."""
+    """Describe routed models without embedding per-account catalog payloads.
+
+    Live catalog entries, when attached by ``list_candidates``, are preferred
+    because deployments may expose model ids that are newer than the packaged
+    fallback resources.  Packaged metadata is only used when the live catalog
+    carries no descriptive fields for that routed name.
+    """
 
     if not isinstance(models, dict):
         return {}
@@ -461,17 +541,26 @@ def _routing_model_metadata(models: Any) -> dict[str, dict[str, Any]]:
     for name, options in models.items():
         if not isinstance(name, str) or not isinstance(options, list):
             continue
+        live_meta = None
+        packaged_model = None
         for option in options:
             if not isinstance(option, dict):
                 continue
-            names = [name]
-            upstream = option.get("upstream_model")
-            if isinstance(upstream, str) and upstream and upstream != name:
-                names.append(upstream)
-            model = _lookup_packaged_model(index, names, option.get("backend"))
-            if model is not None:
-                result[name] = _compact_model_metadata(model)
-                break
+            entry = option.get("metadata")
+            if live_meta is None and isinstance(entry, dict):
+                candidate = _compact_model_metadata(entry)
+                if _has_model_details(candidate):
+                    live_meta = candidate
+            if packaged_model is None:
+                names = [name]
+                upstream = option.get("upstream_model")
+                if isinstance(upstream, str) and upstream and upstream != name:
+                    names.append(upstream)
+                packaged_model = _lookup_packaged_model(index, names, option.get("backend"))
+        if live_meta is not None:
+            result[name] = live_meta
+        elif packaged_model is not None:
+            result[name] = _compact_model_metadata(packaged_model)
     return result
 
 
@@ -619,7 +708,7 @@ def create_admin_router(get_manager: Callable[[], AccountManager], *, event_logg
             routing = ModelRouting(manager.store.root)
             routes = routing.read()
             try:
-                candidates, failed = await list_candidates(request.app, manager, refresh)
+                candidates, failed = await list_candidates(request.app, manager, refresh, include_metadata=True)
                 catalog_error = None
             except MappingError as exc:
                 candidates, failed, catalog_error = {}, 0, str(exc)
@@ -629,8 +718,13 @@ def create_admin_router(get_manager: Callable[[], AccountManager], *, event_logg
             defaults = {model: [{'provider': item['provider'], 'account_id': item['account_id']}
                                 for item in default_candidates(options, routes.get(model))]
                         for model, options in candidates.items()}
+            model_metadata = _routing_model_metadata(candidates)
+            for options in candidates.values():
+                for option in options:
+                    if isinstance(option, dict):
+                        option.pop('metadata', None)
             routing_catalog.update(root=str(manager.store.root),models=candidates,failed=failed,at=time.time())
-            return {'routes': routes, 'auto_switch': routing.read_auto_switch(), 'auto_assign': routing.read_auto_assign(), 'switch_order': routing.read_switch_order(), 'default_switch_order': defaults, 'assignment_exclusions': exclusions, 'binding_counts': counts, 'models': candidates, 'model_metadata': _routing_model_metadata(candidates), 'unavailable_sources': failed, 'catalog_error': catalog_error, 'mappings': ModelMappings(manager.store.root).read(), 'zero_balance_models': ZeroBalanceModels(manager.store.root).read()}
+            return {'routes': routes, 'auto_switch': routing.read_auto_switch(), 'auto_assign': routing.read_auto_assign(), 'switch_order': routing.read_switch_order(), 'default_switch_order': defaults, 'assignment_exclusions': exclusions, 'binding_counts': counts, 'models': candidates, 'model_metadata': model_metadata, 'unavailable_sources': failed, 'catalog_error': catalog_error, 'mappings': ModelMappings(manager.store.root).read(), 'zero_balance_models': ZeroBalanceModels(manager.store.root).read()}
         except MappingError as exc:
             raise HTTPException(503, str(exc)) from None
         except RoutingError:
