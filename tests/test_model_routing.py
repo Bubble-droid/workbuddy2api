@@ -569,6 +569,8 @@ def test_admin_model_routing_prefers_live_catalog_metadata(tmp_path, monkeypatch
         'display_name': 'Hy4',
         'owned_by': 'j',
         'description': '最新旗舰模型，Agent与多模专长',
+        'credits': 'x0.29',
+        'tags': ['craft', 'badge:夜间折扣'],
         'context_window': 960_000,
         'max_context_window': 64_000,
         'default_reasoning_level': 'high',
@@ -601,6 +603,8 @@ def test_admin_model_routing_prefers_live_catalog_metadata(tmp_path, monkeypatch
     assert info['name'] == 'Hy4'
     assert info['vendor'] == 'j'
     assert info['description_zh'] == '最新旗舰模型，Agent与多模专长'
+    assert info['credits'] == 'x0.29'
+    assert info['tags'] == ['craft', 'badge:夜间折扣']
     assert (info['max_input'], info['max_output']) == (960_000, 64_000)
     assert info['capabilities'] == {'images': True, 'tools': True, 'reasoning': True}
     assert info['default_effort'] == 'high'

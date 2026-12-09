@@ -1080,6 +1080,12 @@ def model_to_codex_format(m: dict[str, Any]) -> dict[str, Any]:
         
         # 向后兼容的 base_instructions (遗留字段)
         "base_instructions": "You are a helpful AI assistant.",
+
+        # Descriptive metadata used by the admin model-routing dialog.
+        # normalize_model_format already carries these; keep them on the
+        # Codex-shaped entry so they survive into the admin catalog payload.
+        "credits": m.get("credits"),
+        "tags": m.get("tags") or [],
     }
 
 

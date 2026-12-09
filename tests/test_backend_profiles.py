@@ -245,6 +245,15 @@ def test_profile_model_resources_and_codex_shape():
     )
     assert {"id", "slug", "display_name", "object", "created", "owned_by"}.issubset(codex_model)
 
+    # Descriptive fields must survive the Codex-shaped conversion so the admin
+    # model-routing dialog can display credit multipliers and tags.
+    rated = proxy.model_to_codex_format({
+        'id': 'rated', 'name': 'Rated', 'vendor': 'e', 'credits': 'x0.29',
+        'tags': ['craft'], 'max_input': 1_000_000, 'max_output': 64_000,
+    })
+    assert rated['credits'] == 'x0.29'
+    assert rated['tags'] == ['craft']
+
     missing = BackendProfile(
         key="missing",
         display_name="Missing",
