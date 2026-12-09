@@ -520,6 +520,43 @@ def test_unified_models_include_defaults_from_both_providers(tmp_path, monkeypat
     asyncio.run(run())
 
 
+def test_admin_model_routing_exposes_packaged_model_metadata(tmp_path, monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from codebuddy_proxy.admin_api import create_admin_router
+    import codebuddy_proxy.model_routing as routing
+
+    async def candidates(app, manager, refresh=False):
+        return {
+            'glm-5.2': [{'provider': 'workbuddy', 'account_id': 'w', 'label': 'WB', 'backend': 'domestic'}],
+            'gpt-5': [{'provider': 'trae', 'account_id': 't', 'label': 'Trae', 'backend': 'trae-cn'}],
+            'unlisted-model': [{'provider': 'trae', 'account_id': 't', 'label': 'Trae', 'backend': 'trae-cn'}],
+        }, 0
+
+    monkeypatch.setattr(routing, 'list_candidates', candidates)
+    manager = SimpleNamespace(store=SimpleNamespace(root=tmp_path, list_accounts=lambda: []),
+                              trae_accounts=SimpleNamespace(snapshot=lambda: {'accounts': [{'id': 't'}]}))
+    app = FastAPI()
+    app.include_router(create_admin_router(lambda: manager))
+    with TestClient(app, base_url='http://localhost', client=('127.0.0.1', 1234)) as client:
+        data = client.get('/admin/api/model-routing').json()
+
+    metadata = data['model_metadata']
+    assert set(metadata) == {'glm-5.2', 'gpt-5'}
+    assert 'unlisted-model' not in metadata
+    info = metadata['glm-5.2']
+    assert info['id'] == 'glm-5.2'
+    assert info['name'] == 'GLM-5.2'
+    assert info['credits'] == 'x0.79 credits'
+    assert (info['max_input'], info['max_output']) == (1_000_000, 48_000)
+    assert info['capabilities'] == {'images': True, 'tools': True, 'reasoning': True}
+    assert info['defaults'] == {'temperature': 1}
+    assert info['default_effort'] == 'medium'
+    assert info['only_reasoning'] is True
+    assert info['description_zh'] and info['description_en']
+    assert metadata['gpt-5']['name'] == 'GPT-5'
+
+
 def test_admin_only_accepts_offered_account_model_pair(tmp_path, monkeypatch):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient

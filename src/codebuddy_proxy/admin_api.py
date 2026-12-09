@@ -361,6 +361,120 @@ def _manager_has_account(manager: Any, account_id: str) -> bool:
     )
 
 
+def _load_packaged_model_metadata() -> dict[str, dict[str, dict[str, Any]]]:
+    """Index packaged model resources by backend and model id.
+
+    Routing names are unified across providers, so the packaged catalogs are a
+    stable source of descriptive metadata even when a live catalog is
+    unavailable.  Missing resources are ignored instead of failing routing.
+    """
+
+    from codebuddy_proxy.backend_profile import DOMESTIC_PROFILE, GLOBAL_PROFILE
+
+    index: dict[str, dict[str, dict[str, Any]]] = {}
+    for profile in (DOMESTIC_PROFILE, GLOBAL_PROFILE):
+        try:
+            resource = resources.files("codebuddy_proxy").joinpath(profile.models_resource)
+            with resource.open("r", encoding="utf-8") as stream:
+                data = json.load(stream)
+        except (OSError, ValueError, AttributeError):
+            continue
+        models = data.get("models") if isinstance(data, dict) else None
+        if not isinstance(models, list):
+            continue
+        table: dict[str, dict[str, Any]] = {}
+        for model in models:
+            if isinstance(model, dict) and _safe_model_name(model.get("id")):
+                table[model["id"]] = model
+        index[profile.key] = table
+    return index
+
+
+def _lookup_packaged_model(
+    index: dict[str, dict[str, dict[str, Any]]],
+    names: list[str],
+    backend: Any,
+) -> dict[str, Any] | None:
+    order = [backend] if isinstance(backend, str) and backend in index else []
+    order.extend(key for key in ("domestic", "global") if key not in order)
+    for key in order:
+        table = index.get(key, {})
+        for name in names:
+            model = table.get(name)
+            if isinstance(model, dict):
+                return model
+    return None
+
+
+def _compact_model_metadata(model: dict[str, Any]) -> dict[str, Any]:
+    """Return only the descriptive fields the admin dialog renders."""
+
+    reasoning = model.get("reasoning")
+    levels: list[str] = []
+    default_effort = None
+    if isinstance(reasoning, dict):
+        supported = reasoning.get("supportedEfforts")
+        if isinstance(supported, list):
+            levels.extend(item for item in supported if isinstance(item, str))
+        effort = reasoning.get("effort") or reasoning.get("defaultEffort")
+        if isinstance(effort, str) and effort:
+            default_effort = effort
+            if effort not in levels:
+                levels.insert(0, effort)
+    defaults = {
+        key: model[key]
+        for key in ("temperature", "top_p", "top_k", "repetition_penalty")
+        if _finite_number(model.get(key))
+    }
+    tags = model.get("tags")
+    return {
+        "id": model.get("id"),
+        "name": model.get("name") if isinstance(model.get("name"), str) else model.get("id"),
+        "vendor": model.get("vendor") if isinstance(model.get("vendor"), str) else "",
+        "credits": model.get("credits") if isinstance(model.get("credits"), str) else None,
+        "description_zh": model.get("descriptionZh") if isinstance(model.get("descriptionZh"), str) else None,
+        "description_en": model.get("descriptionEn") if isinstance(model.get("descriptionEn"), str) else None,
+        "max_input": model.get("maxInputTokens") if _finite_number(model.get("maxInputTokens")) else None,
+        "max_output": model.get("maxOutputTokens") if _finite_number(model.get("maxOutputTokens")) else None,
+        "max_allowed_size": model.get("maxAllowedSize") if _finite_number(model.get("maxAllowedSize")) else None,
+        "capabilities": {
+            "images": bool(model.get("supportsImages")),
+            "tools": bool(model.get("supportsToolCall")),
+            "reasoning": bool(model.get("supportsReasoning")) or isinstance(reasoning, dict),
+        },
+        "reasoning_levels": levels[:16],
+        "default_effort": default_effort,
+        "only_reasoning": model.get("onlyReasoning") is True,
+        "defaults": defaults,
+        "tags": [tag for tag in tags if isinstance(tag, str)][:16] if isinstance(tags, list) else [],
+        "is_default": model.get("isDefault") is True,
+    }
+
+
+def _routing_model_metadata(models: Any) -> dict[str, dict[str, Any]]:
+    """Describe routed models without embedding per-account catalog payloads."""
+
+    if not isinstance(models, dict):
+        return {}
+    index = _load_packaged_model_metadata()
+    result: dict[str, dict[str, Any]] = {}
+    for name, options in models.items():
+        if not isinstance(name, str) or not isinstance(options, list):
+            continue
+        for option in options:
+            if not isinstance(option, dict):
+                continue
+            names = [name]
+            upstream = option.get("upstream_model")
+            if isinstance(upstream, str) and upstream and upstream != name:
+                names.append(upstream)
+            model = _lookup_packaged_model(index, names, option.get("backend"))
+            if model is not None:
+                result[name] = _compact_model_metadata(model)
+                break
+    return result
+
+
 def create_admin_router(get_manager: Callable[[], AccountManager], *, event_logger=None) -> APIRouter:
     """Create the loopback-only `/admin` page and `/admin/api` routes."""
 
@@ -516,7 +630,7 @@ def create_admin_router(get_manager: Callable[[], AccountManager], *, event_logg
                                 for item in default_candidates(options, routes.get(model))]
                         for model, options in candidates.items()}
             routing_catalog.update(root=str(manager.store.root),models=candidates,failed=failed,at=time.time())
-            return {'routes': routes, 'auto_switch': routing.read_auto_switch(), 'auto_assign': routing.read_auto_assign(), 'switch_order': routing.read_switch_order(), 'default_switch_order': defaults, 'assignment_exclusions': exclusions, 'binding_counts': counts, 'models': candidates, 'unavailable_sources': failed, 'catalog_error': catalog_error, 'mappings': ModelMappings(manager.store.root).read(), 'zero_balance_models': ZeroBalanceModels(manager.store.root).read()}
+            return {'routes': routes, 'auto_switch': routing.read_auto_switch(), 'auto_assign': routing.read_auto_assign(), 'switch_order': routing.read_switch_order(), 'default_switch_order': defaults, 'assignment_exclusions': exclusions, 'binding_counts': counts, 'models': candidates, 'model_metadata': _routing_model_metadata(candidates), 'unavailable_sources': failed, 'catalog_error': catalog_error, 'mappings': ModelMappings(manager.store.root).read(), 'zero_balance_models': ZeroBalanceModels(manager.store.root).read()}
         except MappingError as exc:
             raise HTTPException(503, str(exc)) from None
         except RoutingError:
