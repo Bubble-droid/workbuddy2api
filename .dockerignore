@@ -1,0 +1,8 @@
+# Keep only build inputs in the Docker context; credentials, logs, and test fixtures stay out of the image.
+*
+!pyproject.toml
+!README.md
+!LICENSE
+!src/
+!packages/
+!docker-entrypoint.sh

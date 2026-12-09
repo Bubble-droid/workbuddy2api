@@ -1,0 +1,45 @@
+services:
+  workbuddy2api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: workbuddy2api:latest
+    container_name: workbuddy2api
+    restart: unless-stopped
+    init: true
+    # The /admin UI only accepts loopback clients, and login callbacks must reach
+    # the host loopback interface. Host networking keeps request.client.host as
+    # 127.0.0.1 for requests made through 127.0.0.1:${PORT}, so the admin UI and
+    # login flow work as intended. For API-only deployments, this can be replaced
+    # with a bridge network and ports: ["127.0.0.1:8787:8787"].
+    network_mode: host
+    # The container runs as app (uid 10001) by default. If the bind-mounted data
+    # directory is owned by another user, writes to accounts/logs will fail. Pick one:
+    #   1) Run the container with the host user's uid/gid (recommended):
+    #      PUID=$(id -u) PGID=$(id -g) docker compose up -d
+    #      or set PUID=1000 / PGID=1000 in .env
+    #   2) sudo chown -R 10001:10001 ./data
+    #   3) Run as root with user: "0:0" (simpler, but a larger container-escape surface)
+    user: "${PUID:-10001}:${PGID:-10001}"
+    environment:
+      TZ: "${TZ:-Asia/Shanghai}"
+      # With host networking the service listens on the loopback interface by default.
+      # Set to 0.0.0.0 to expose it on other interfaces (the admin UI still rejects
+      # non-loopback clients).
+      CODEBUDDY_PROXY_HOST: "${CODEBUDDY_PROXY_HOST:-127.0.0.1}"
+      CODEBUDDY_PROXY_PORT: "${CODEBUDDY_PROXY_PORT:-8787}"
+      CODEBUDDY_ACCOUNTS_DIR: "/data/accounts"
+      CODEBUDDY_PROXY_LOG_FILE: "/data/logs/codebuddy-proxy.jsonl"
+      # Match the documented default; set to 0 to disable desensitization.
+      CODEBUDDY_DESENSITIZE: "${CODEBUDDY_DESENSITIZE:-1}"
+      CODEBUDDY_GLOBAL: "${CODEBUDDY_GLOBAL:-0}"
+      CODEBUDDY_OPTIMIZE_CONTEXT: "${CODEBUDDY_OPTIMIZE_CONTEXT:-0}"
+      CODEBUDDY_VERBOSE_LLM: "${CODEBUDDY_VERBOSE_LLM:-0}"
+      CODEBUDDY_STATIC_MODELS: "${CODEBUDDY_STATIC_MODELS:-0}"
+      CODEBUDDY_EXTRA_ARGS: "${CODEBUDDY_EXTRA_ARGS:-}"
+      # Store provider device data inside the data volume to avoid permission issues.
+      TRAE2API_HOME: "/data/trae"
+    volumes:
+      # Persist accounts, logs, model catalog, and device data under ./data.
+      - ./data:/data
+    stop_grace_period: 30s
