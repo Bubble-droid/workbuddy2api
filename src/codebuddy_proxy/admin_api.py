@@ -564,6 +564,60 @@ def _routing_model_metadata(models: Any) -> dict[str, dict[str, Any]]:
     return result
 
 
+def _badge_tag_promotion(entry: dict[str, Any]) -> dict[str, Any] | None:
+    """Read the promotion encoded in a catalog entry's ``badge:`` tag.
+
+    Packaged catalogs carry offers as ``badge:<label>:<color>`` tags.  The panel
+    treats that label the same as a ``modelPromotions`` badge, so surface it as
+    a label-only promotion (no machine-readable discount factor).
+    """
+
+    tags = entry.get("tags")
+    if not isinstance(tags, list):
+        return None
+    for tag in tags:
+        if not isinstance(tag, str) or not tag.startswith("badge:"):
+            continue
+        parts = tag.split(":")
+        label = parts[1].strip() if len(parts) > 1 and parts[1].strip() else ""
+        return {"label": label or None, "credits": None, "factor": None, "note": None}
+    return None
+
+
+def _routing_model_promotions(models: Any, source: Any = None) -> dict[str, dict[str, Any]]:
+    """Map active promotions to routed model names for the admin UI.
+
+    ``source`` is the union of active ``modelPromotions`` keyed by upstream id;
+    catalog ``badge:`` tags are used as a fallback for packaged resources.
+    """
+
+    if not isinstance(models, dict):
+        return {}
+    source = source if isinstance(source, dict) else {}
+    result: dict[str, dict[str, Any]] = {}
+    for name, options in models.items():
+        if not isinstance(name, str) or not isinstance(options, list):
+            continue
+        ids = [name]
+        for option in options:
+            if not isinstance(option, dict):
+                continue
+            upstream = option.get("upstream_model")
+            if isinstance(upstream, str) and upstream and upstream not in ids:
+                ids.append(upstream)
+        promo = next((source[model_id] for model_id in ids if isinstance(source.get(model_id), dict)), None)
+        if promo is None:
+            for option in options:
+                entry = option.get("metadata") if isinstance(option, dict) else None
+                if isinstance(entry, dict):
+                    promo = _badge_tag_promotion(entry)
+                    if promo is not None:
+                        break
+        if promo is not None:
+            result[name] = promo
+    return result
+
+
 def create_admin_router(get_manager: Callable[[], AccountManager], *, event_logger=None) -> APIRouter:
     """Create the loopback-only `/admin` page and `/admin/api` routes."""
 
@@ -719,12 +773,29 @@ def create_admin_router(get_manager: Callable[[], AccountManager], *, event_logg
                                 for item in default_candidates(options, routes.get(model))]
                         for model, options in candidates.items()}
             model_metadata = _routing_model_metadata(candidates)
+            promo_source = {}
+            admin_promotions = getattr(request.app.state, 'admin_model_promotions', None)
+            if admin_promotions is not None and callable(admin_promotions):
+                for options in candidates.values():
+                    for option in options:
+                        if not isinstance(option, dict) or option.get('provider') != 'workbuddy':
+                            continue
+                        try:
+                            client = manager.store.get_client(option['account_id'])
+                            account_promos = await admin_promotions(client, refresh)
+                        except Exception:
+                            continue
+                        for upstream, promo in account_promos.items():
+                            current = promo_source.get(upstream)
+                            if current is None or (promo.get('factor') is not None and current.get('factor') is None):
+                                promo_source[upstream] = promo
+            model_promotions = _routing_model_promotions(candidates, promo_source)
             for options in candidates.values():
                 for option in options:
                     if isinstance(option, dict):
                         option.pop('metadata', None)
             routing_catalog.update(root=str(manager.store.root),models=candidates,failed=failed,at=time.time())
-            return {'routes': routes, 'auto_switch': routing.read_auto_switch(), 'auto_assign': routing.read_auto_assign(), 'switch_order': routing.read_switch_order(), 'default_switch_order': defaults, 'assignment_exclusions': exclusions, 'binding_counts': counts, 'models': candidates, 'model_metadata': model_metadata, 'unavailable_sources': failed, 'catalog_error': catalog_error, 'mappings': ModelMappings(manager.store.root).read(), 'zero_balance_models': ZeroBalanceModels(manager.store.root).read()}
+            return {'routes': routes, 'auto_switch': routing.read_auto_switch(), 'auto_assign': routing.read_auto_assign(), 'switch_order': routing.read_switch_order(), 'default_switch_order': defaults, 'assignment_exclusions': exclusions, 'binding_counts': counts, 'models': candidates, 'model_metadata': model_metadata, 'model_promotions': model_promotions, 'unavailable_sources': failed, 'catalog_error': catalog_error, 'mappings': ModelMappings(manager.store.root).read(), 'zero_balance_models': ZeroBalanceModels(manager.store.root).read()}
         except MappingError as exc:
             raise HTTPException(503, str(exc)) from None
         except RoutingError:

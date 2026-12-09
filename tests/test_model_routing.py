@@ -612,6 +612,74 @@ def test_admin_model_routing_prefers_live_catalog_metadata(tmp_path, monkeypatch
     assert 'sparse' not in data['model_metadata']
 
 
+def test_admin_model_routing_maps_active_promotions(tmp_path, monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from codebuddy_proxy.admin_api import create_admin_router
+    import codebuddy_proxy.model_routing as routing
+
+    async def candidates(app, manager, refresh=False, **kwargs):
+        return {
+            'hy4std': [{'provider': 'workbuddy', 'account_id': 'w', 'label': 'WB',
+                        'backend': 'global', 'upstream_model': 'hy4std',
+                        'metadata': {'id': 'hy4std', 'credits': 'x0.29'}}],
+            'mapped': [{'provider': 'workbuddy', 'account_id': 'w', 'label': 'WB',
+                        'backend': 'global', 'upstream_model': 'auto',
+                        'metadata': {'id': 'auto', 'credits': 'x0.15'}}],
+        }, 0
+
+    async def admin_promotions(client, refresh=False):
+        return {
+            'hy4std': {'promo_credits': '0.50x', 'promo_factor': 0.5,
+                       'promo_label': '夜间五折', 'promo_note': '23:00-7:50'},
+            'auto': {'promo_credits': '0x', 'promo_factor': 0, 'promo_label': '限时免费'},
+        }
+
+    monkeypatch.setattr(routing, 'list_candidates', candidates)
+    manager = SimpleNamespace(
+        store=SimpleNamespace(root=tmp_path, list_accounts=lambda: [],
+                              get_client=lambda _id: object()),
+        trae_accounts=SimpleNamespace(snapshot=lambda: {'accounts': []}),
+    )
+    app = FastAPI()
+    app.state.admin_model_promotions = admin_promotions
+    app.include_router(create_admin_router(lambda: manager))
+    with TestClient(app, base_url='http://localhost', client=('127.0.0.1', 1234)) as client:
+        data = client.get('/admin/api/model-routing').json()
+
+    assert data['model_promotions']['hy4std']['promo_credits'] == '0.50x'
+    assert data['model_promotions']['hy4std']['promo_factor'] == 0.5
+    assert data['model_promotions']['mapped']['promo_credits'] == '0x'  # upstream id mapping
+    assert data['model_metadata']['hy4std']['credits'] == 'x0.29'  # list price kept separate
+
+
+def test_admin_model_routing_badge_tag_promotion_fallback(tmp_path, monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from codebuddy_proxy.admin_api import create_admin_router
+    import codebuddy_proxy.model_routing as routing
+
+    async def candidates(app, manager, refresh=False, **kwargs):
+        return {
+            'badged': [{'provider': 'trae', 'account_id': 't', 'label': 'Trae',
+                        'backend': 'trae-cn', 'metadata': {
+                            'id': 'badged', 'credits': 'x0.79 credits',
+                            'tags': ['craft', 'badge:夜间折扣:#1E90FF']}}],
+        }, 0
+
+    monkeypatch.setattr(routing, 'list_candidates', candidates)
+    manager = SimpleNamespace(store=SimpleNamespace(root=tmp_path, list_accounts=lambda: []),
+                              trae_accounts=SimpleNamespace(snapshot=lambda: {'accounts': []}))
+    app = FastAPI()
+    app.include_router(create_admin_router(lambda: manager))
+    with TestClient(app, base_url='http://localhost', client=('127.0.0.1', 1234)) as client:
+        data = client.get('/admin/api/model-routing').json()
+
+    assert data['model_promotions']['badged'] == {
+        'label': '夜间折扣', 'credits': None, 'factor': None, 'note': None,
+    }
+
+
 def test_admin_only_accepts_offered_account_model_pair(tmp_path, monkeypatch):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient

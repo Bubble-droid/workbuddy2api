@@ -62,6 +62,7 @@ from codebuddy_proxy.protocol_response import format_nonstream_response
 from codebuddy_proxy.process_diagnostics import ProcessDiagnostics
 from codebuddy_proxy.admin_api import create_admin_router
 from codebuddy_proxy.workbuddy_catalog import WorkBuddyCatalog, TTL_SECONDS as MODEL_CATALOG_TTL
+from codebuddy_proxy.model_promotions import ModelPromotions
 from codebuddy_proxy import traffic
 from codebuddy_proxy.routing_diagnostics import RouteTrace, current_trace, trace_fields, session_hash, error_fields, safe_text
 
@@ -239,6 +240,8 @@ class ProxyState:
             pathlib.Path(cache_root) / "model-catalog" if cache_root else pathlib.Path.home() / ".workbuddy2api" / "model-catalog",
             static=mock_dir is not None,
         )
+        # Time-boxed model promotions are display-only and never affect routing.
+        self.model_promotions = None if mock_dir is not None else ModelPromotions()
         self.enable_optimize_context = enable_optimize_context
         self.verbose_llm = verbose_llm
         self.logger = logger
@@ -1191,6 +1194,21 @@ async def admin_workbuddy_models(client, refresh=False):
 
 
 app.state.admin_workbuddy_models = admin_workbuddy_models
+
+
+async def admin_model_promotions(client, refresh=False):
+    """Return active promotions for one WorkBuddy account (display-only)."""
+
+    state = get_state()
+    if state.model_promotions is None:
+        return {}
+    from codebuddy_proxy.model_promotions import promo_active
+    section = await state.model_promotions.raw(client, refresh)
+    active = [promo for promo in section if promo_active(promo)]
+    return state.model_promotions.active(active)
+
+
+app.state.admin_model_promotions = admin_model_promotions
 
 
 @app.get("/v1/models")
