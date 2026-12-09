@@ -96,7 +96,7 @@ PR #17 主要改动：
 
 - `src/codebuddy_proxy/process_diagnostics.py`：ProcessDiagnostics、ConsoleSink/TeeStream、EventJournal、faulthandler、退出原因/内存快照/asyncio/thread/unraisable 异常记录、缺失退出记录检测；
 - `src/codebuddy_proxy/__main__.py`：主入口包裹诊断、asyncio 与信号观察、文件日志写入错误报告、版本元数据；
-- `test_process_diagnostics.py`：22 项诊断测试；
+- `tests/test_process_diagnostics.py`：22 项诊断测试；
 - `docs/process-diagnostics-2.0.7.md`：诊断能力、路径、轮转、局限；
 - `README.md`、`README_zh.md` 和 `pyproject.toml`。
 

@@ -64,7 +64,7 @@ by implementing this change.
 
 ## Tests
 
-`test_process_diagnostics.py` exercises console mirroring, rotation, normal
+`tests/test_process_diagnostics.py` exercises console mirroring, rotation, normal
 and abnormal exits, SIGTERM, forced child-process termination, unobserved exit
 detection, traceback retention, asyncio/thread exception forwarding, memory
 snapshots, log failure fallback, and the version contract.

@@ -21,4 +21,4 @@
 
 没有明确样本前**不增加全局 `normalize_cjk_spacing()`**。全局删除中文间空格会改变模型原始输出、Markdown、代码、字符串常量等内容；如果将来确认是代理错误，应该针对出现问题的处理分支修复而非对最终文本盲目替换。
 
-相关测试：`test_stream_error_propagation.py::test_chat_stream_keeps_exact_cjk_spacing`、`test_responses_success_stream_emits_completed_and_closes_connection`。
+相关测试：`tests/test_stream_error_propagation.py::test_chat_stream_keeps_exact_cjk_spacing`、`test_responses_success_stream_emits_completed_and_closes_connection`。

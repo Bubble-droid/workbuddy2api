@@ -58,13 +58,13 @@ remain injectable and produce the same output structures.
 
 ## Regression safeguards
 
-- `test_upstream_request_pipeline.py` checks preparation order, original
+- `tests/test_upstream_request_pipeline.py` checks preparation order, original
   input immutability, stream settings, token headers, tool choice, gateway
   policy scope, nonblocking international-header failures, and policy injection.
-- `test_protocol_response_strategies.py` checks exact legacy wire payload
+- `tests/test_protocol_response_strategies.py` checks exact legacy wire payload
   structures for all supported protocol formatters, malformed tool arguments,
   empty choices, identity fallback, and custom formatters.
-- `test_intl_conversation_headers.py` replaces a brittle source-inspection
+- `tests/test_intl_conversation_headers.py` replaces a brittle source-inspection
   assertion with functional verification of emitted headers.
 - Existing protocol, streaming, billing, developer-role, and retry tests are
   run unchanged.

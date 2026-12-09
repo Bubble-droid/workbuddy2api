@@ -321,6 +321,6 @@ def test_api_version_is_207():
 
 
 def test_project_version_is_207_in_pyproject():
-    pyproject = Path(__file__).resolve().parent / "pyproject.toml"
+    pyproject = Path(__file__).resolve().parent.parent / "pyproject.toml"
     content = pyproject.read_text(encoding="utf-8")
     assert 'version = "2.0.7"' in content

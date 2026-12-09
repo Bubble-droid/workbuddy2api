@@ -7,6 +7,7 @@ import httpx
 import json
 import sys
 import signal
+from pathlib import Path
 
 def test_live_proxy():
     """测试实际运行的代理"""
@@ -18,7 +19,7 @@ def test_live_proxy():
     print("\n🚀 启动代理服务器...")
     proxy_process = subprocess.Popen(
         ["python3", "-m", "codebuddy_proxy"],
-        cwd="src",
+        cwd=Path(__file__).resolve().parent.parent / "src",
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True

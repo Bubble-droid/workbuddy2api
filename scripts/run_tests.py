@@ -41,7 +41,7 @@ def missing_modules() -> list[str]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run repository tests with isolated Python dependencies")
-    parser.add_argument("--quick", action="store_true", help="Run only test_login_headers.py")
+    parser.add_argument("--quick", action="store_true", help="Run only tests/test_login_headers.py")
     parser.add_argument(
         "--setup",
         action="store_true",
@@ -88,7 +88,7 @@ def main() -> int:
         print(f'  "{sys.executable}" scripts/run_tests.py --setup', file=sys.stderr)
         return 2
 
-    test_options = [["test_login_headers.py", "-vv", "--tb=long"]]
+    test_options = [["tests/test_login_headers.py", "-vv", "--tb=long"]]
     if not args.quick:
         test_options.append(["-q", "--tb=short"])
 

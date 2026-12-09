@@ -96,7 +96,7 @@ OS 输出文件不轮转，避免目标持有句柄时截断证据，长时间�
 ```powershell
 $env:PYTHONUTF8 = '1'
 $env:PYTHONPATH = 'src;.'
-D:\workspace\workbuddy2api\.venv\Scripts\python.exe -m pytest test_external_process_monitor.py -q
+D:\workspace\workbuddy2api\.venv\Scripts\python.exe -m pytest tests/test_external_process_monitor.py -q
 D:\workspace\workbuddy2api\.venv\Scripts\python.exe -m pytest -q --tb=short `
   -k 'not test_session_profiles_are_isolated_and_saved_with_metadata'
 ```

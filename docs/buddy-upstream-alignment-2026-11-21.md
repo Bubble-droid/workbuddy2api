@@ -32,7 +32,7 @@
 
 ## 验收结果
 
-- 新增 `test_buddy_alignment.py`：38 项通过。假上游覆盖三协议 × 流式/非流式 × 按字节 UTF-8/CRLF 分片、快照差分、独立 choice、custom 工具混流、prompt 模式和拒绝边界、原请求不变、投影前身份、缓存键和思考档位。
+- 新增 `tests/test_buddy_alignment.py`：38 项通过。假上游覆盖三协议 × 流式/非流式 × 按字节 UTF-8/CRLF 分片、快照差分、独立 choice、custom 工具混流、prompt 模式和拒绝边界、原请求不变、投影前身份、缓存键和思考档位。
 - 合并协议、上下文、工具、账号、登录、请求头、连接重试、429、模型和 DSML 离线回归：368 passed，57.44 秒。5 个警告来自既有依赖弃用和旧测试返回值。
 - 最后针对会话与 429 换号补充缓存键/关联头断言后复核：89 passed。实际换号时 Conversation-ID/Request-ID 保持，Message-ID 与账号缓存键改变。
 - `uv build --wheel` 成功；解压后的 wheel 在独立解释器中导入成功，验证新模块、CLI 参数和内置提示词资源齐全。

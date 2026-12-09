@@ -12,7 +12,7 @@ def test_response_format():
     print("=" * 60)
     
     # 模拟函数调用（不启动服务器）
-    sys.path.insert(0, str(Path(__file__).parent))
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
     
     # 导入必要的模块
     from codebuddy_proxy.__main__ import load_models_from_local_config, model_to_codex_format

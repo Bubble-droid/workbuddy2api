@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 
-ADMIN_HTML = Path(__file__).parent / "src" / "codebuddy_proxy" / "admin.html"
+ADMIN_HTML = Path(__file__).resolve().parent.parent / "src" / "codebuddy_proxy" / "admin.html"
 
 
 class _InlineScriptParser(HTMLParser):

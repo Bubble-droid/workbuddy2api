@@ -6,7 +6,7 @@ from zipfile import ZipFile
 import pytest
 
 
-SCRIPT = Path(__file__).parent / 'scripts' / 'prepare_dailycheckin_dev.py'
+SCRIPT = Path(__file__).resolve().parent.parent / 'scripts' / 'prepare_dailycheckin_dev.py'
 spec = importlib.util.spec_from_file_location('prepare_dailycheckin_dev', SCRIPT)
 prepare = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(prepare)

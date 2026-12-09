@@ -173,7 +173,7 @@ def test_root_model_config_matches_packaged_domestic_resource():
     package_resource = importlib.resources.files("codebuddy_proxy").joinpath(
         DOMESTIC_PROFILE.models_resource
     )
-    root_copy = Path(__file__).with_name("models_config.json")
+    root_copy = Path(__file__).resolve().parent.parent / "models_config.json"
 
     # Git may check out text files with CRLF on Windows and LF on Linux/WSL.
     # Normalize only CRLF vs LF; all other bytes must remain identical.

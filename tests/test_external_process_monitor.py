@@ -10,7 +10,7 @@ import time
 
 import pytest
 
-SCRIPT = Path(__file__).parent / "scripts" / "watch_processes.py"
+SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "watch_processes.py"
 spec = importlib.util.spec_from_file_location("watch_processes", SCRIPT)
 watch = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(watch)

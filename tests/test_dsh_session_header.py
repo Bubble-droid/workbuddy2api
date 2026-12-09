@@ -30,4 +30,4 @@ const headers = new Headers({'x-deepseek-harness-session-id':'explicit'});
 handler({provider:'workbuddy',baseURL:'http://localhost:8787/v1',sessionId:'other'},headers,()=>headers);
 assert.equal(headers.get('x-deepseek-harness-session-id'), 'explicit');
 '''
-    subprocess.run([node, '--input-type=module', '-e', script], cwd=Path(__file__).parent, check=True)
+    subprocess.run([node, '--input-type=module', '-e', script], cwd=Path(__file__).resolve().parent.parent, check=True)

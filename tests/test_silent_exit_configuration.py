@@ -8,7 +8,7 @@ import uuid
 import pytest
 
 pytestmark = pytest.mark.skipif(os.name != "nt", reason="Windows PowerShell and registry required")
-SCRIPT = Path(__file__).parent / "scripts" / "manage_silent_exit.ps1"
+SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "manage_silent_exit.ps1"
 
 
 def quote(value):

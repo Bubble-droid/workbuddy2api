@@ -3,7 +3,9 @@
 
 import json
 import sys
-sys.path.insert(0, 'src')
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'src'))
 
 from codebuddy_proxy.dsml_parser import DSMLStreamBuffer
 

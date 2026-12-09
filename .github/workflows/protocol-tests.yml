@@ -34,22 +34,22 @@ jobs:
         run: |
           python -m pytest -q \
             packages/buddy-agent-auth/tests \
-            test_qoder_provider.py \
-            test_qoder_integration.py \
-            test_qoder_responses_compat.py \
-            test_cooldown_status.py \
-            test_traffic.py \
-            test_usage_history.py \
-            test_anthropic_tool_pairing.py \
-            test_responses_tool_pairing.py \
-            test_responses_context_compat.py \
-            test_responses_tools_compat.py \
-            test_protocol_response_strategies.py \
-            test_developer_role_compat.py \
-            test_upstream_request_pipeline.py \
-            test_buddy_alignment.py \
-            test_endpoint_migration.py \
-            test_intl_conversation_headers.py \
-            test_backend_profiles.py \
-            test_stream_error_propagation.py \
-            test_desensitize_claude_harness.py
+            tests/test_qoder_provider.py \
+            tests/test_qoder_integration.py \
+            tests/test_qoder_responses_compat.py \
+            tests/test_cooldown_status.py \
+            tests/test_traffic.py \
+            tests/test_usage_history.py \
+            tests/test_anthropic_tool_pairing.py \
+            tests/test_responses_tool_pairing.py \
+            tests/test_responses_context_compat.py \
+            tests/test_responses_tools_compat.py \
+            tests/test_protocol_response_strategies.py \
+            tests/test_developer_role_compat.py \
+            tests/test_upstream_request_pipeline.py \
+            tests/test_buddy_alignment.py \
+            tests/test_endpoint_migration.py \
+            tests/test_intl_conversation_headers.py \
+            tests/test_backend_profiles.py \
+            tests/test_stream_error_propagation.py \
+            tests/test_desensitize_claude_harness.py

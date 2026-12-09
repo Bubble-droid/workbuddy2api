@@ -40,11 +40,11 @@ git -c core.whitespace=cr-at-eol diff --check
 
 集成阶段一次全量为 **324 passed / 1 skipped**。追加并发、回滚、页面和请求入口回归后的全量为 **332 passed / 2 failed / 1 skipped**；两项失败均来自未改动的 Windows 进程监控测试：CIM 查询超过 10 秒，以及退出时间与最后采样时间的顺序断言。
 
-原始主干的独立 checkout 已复现 CIM 超时；退出时间测试在该 checkout 的单独复验通过。账号改造没有修改 `scripts/watch_processes.py` 或 `test_external_process_monitor.py`。此外修正了原有跨平台权限测试：只在 POSIX 断言 0600，Windows 验证可读写，不把 chmod 当作 Windows ACL 验收。
+原始主干的独立 checkout 已复现 CIM 超时；退出时间测试在该 checkout 的单独复验通过。账号改造没有修改 `scripts/watch_processes.py` 或 `tests/test_external_process_monitor.py`。此外修正了原有跨平台权限测试：只在 POSIX 断言 0600，Windows 验证可读写，不把 chmod 当作 Windows ACL 验收。
 
 最终无并行构建复验为 **333 passed / 1 failed / 1 skipped**，仅剩同一项已在原始主干复现的 CIM 查询超时（`test_watch_discovers_real_temporary_module`）；退出时间断言本轮通过。没有通过删除或跳过测试来掩盖这项失败，也没有扩展修改进程监控模块。
 
-新增的六个账号相关测试文件单独复验全部通过，共 **44 passed**：`test_account_store.py`、`test_client_login_management.py`、`test_account_manager.py`、`test_admin_api.py`、`test_admin_ui.py`、`test_account_integration.py`。
+新增的六个账号相关测试文件单独复验全部通过，共 **44 passed**：`tests/test_account_store.py`、`tests/test_client_login_management.py`、`tests/test_account_manager.py`、`tests/test_admin_api.py`、`tests/test_admin_ui.py`、`tests/test_account_integration.py`。
 
 `uv build --wheel` 成功；wheel 包含 account_store/account_manager/admin_api 和 admin.html，页面内容与源码逐字节一致。保留既有 2.0.7 版本号，未发布安装包。
 
@@ -58,7 +58,7 @@ Edge 浏览器实际检查通过：页面加载、切换 Global、选择 Global 
 
 同一次推理请求可在收到 HTTP 429 且响应尚未开始时，依次尝试同区域且同 endpoint 的其他未冷却账号，每账号最多一次，数量受请求开始时账号数限制。全部限流仍返回最后一次实际 429 与它的原始 Retry-After。401/503 不触发轮换；已开始输出的 SSE 不重放；晚到的旧账号 429 不覆盖手动切换。Billing 仅记录与选择后续账号，不重放签到操作。
 
-主 agent 负责主转发和 billing 集成；GPT-6 Luna / max 子 agent B 实现持久化和管理 API，C 实现页面与文档，A 独立新增代理链路验收。新增代理组 test_rate_limit_proxy.py 为 **34 passed**；manager/API 为 **21 passed**；七个账号相关测试文件合跑 **87 passed**。这些用例全部使用临时账号与模拟上游，不消耗真实账号额度。
+主 agent 负责主转发和 billing 集成；GPT-6 Luna / max 子 agent B 实现持久化和管理 API，C 实现页面与文档，A 独立新增代理链路验收。新增代理组 tests/test_rate_limit_proxy.py 为 **34 passed**；manager/API 为 **21 passed**；七个账号相关测试文件合跑 **87 passed**。这些用例全部使用临时账号与模拟上游，不消耗真实账号额度。
 
 Edge 浏览器已检查默认关闭、开关保存，并通过隔离代理的实际本机 HTTP 请求触发：国内演示账号返回模拟 HTTP 429 后，同一区域备用账号自动接手并返回 HTTP 200；页面显示原账号冷却倒计时和备用账号当前状态。修复并复验了前台刷新与后台轮询竞争导致按钮持续禁用的问题；页面倒计时按本机代理的服务器时间校准，使用本地每秒更新，后台可见页 15 秒同步、隐藏页 60 秒同步。设置保存结果不确定时立即 GET 校准服务器状态。最终主 agent 独立全量复验为 **377 passed / 1 skipped**（7 条既有弃用或测试返回值警告）；本轮进程监控用例均通过。主 agent 重建 `dist/workbuddy2api-2.0.7-py3-none-any.whl`，逐字节核对 `__main__.py`、`billing_proxy.py`、`account_manager.py`、`admin_api.py`、`admin.html` 全部与当前源码一致；差异检查通过。截图位于 `F:/Codex/visualizations/2026/10/24/01a16c22-2245-7651-89a9-06eed118ee27/account-rate-limit-preview.png`。临时演示服务已停止，用户实际运行的代理未被替换。
 
