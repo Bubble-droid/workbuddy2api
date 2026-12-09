@@ -156,7 +156,7 @@ function makePageElements() {
     'switch-order-popover', 'switch-order-title', 'switch-order-close', 'switch-order-list', 'switch-order-status', 'switch-order-save', 'switch-order-reset',
     'mapping-open', 'mapping-dialog', 'mapping-close', 'mapping-scope', 'mapping-upstream', 'mapping-name', 'mapping-save', 'mapping-status', 'mapping-list',
     'zero-balance-open', 'zero-balance-dialog', 'zero-balance-close', 'zero-balance-scope', 'zero-balance-upstream', 'zero-balance-save', 'zero-balance-status', 'zero-balance-list',
-    'cooldown-dialog','cooldown-title','cooldown-close','cooldown-refresh','cooldown-status','cooldown-catalog','cooldown-list',
+    'cooldown-dialog','cooldown-title','cooldown-close','cooldown-refresh','cooldown-status','cooldown-catalog','cooldown-info','cooldown-list',
     'policy-open','policy-dialog','policy-close','policy-reload','policy-add','policy-delete','policy-defaults','policy-status','policy-select','policy-fields',
     'policy-id','policy-provider','policy-http','policy-code','policy-type','policy-kind','policy-enabled','policy-balance','policy-retry','policy-respect','policy-interval','policy-max-retries','policy-budget','policy-action','policy-save','policy-preview',
     'policy-test-provider','policy-test-http','policy-test-code','policy-test-type','policy-test-message','policy-test-after','policy-preview-result',
@@ -538,6 +538,38 @@ async function verifyModelRoutingTab() {
   accountChecks = walk(elements['routing-list']).filter(node => node.tagName === 'INPUT' && node.type === 'checkbox').slice(2);
   assert.equal(accountChecks[0].checked, false);
   assert.equal(accountChecks[1].checked, true);
+}
+
+async function verifyModelRoutingDetails() {
+  const elements=makePageElements(),document=makeDocument(elements),{window}=makeWindow(makeTimers());
+  async function fetch(url) {
+    if(url.includes('/model-routing/cooldowns?'))return jsonResponse({model:'glm-5.2',server_time:110,catalog_at:100,accounts:[]});
+    if(url.endsWith('/model-routing'))return jsonResponse({
+      models:{'glm-5.2':[
+        {provider:'workbuddy',account_id:'wb',label:'WB user',backend:'domestic'},
+        {provider:'trae',account_id:'tr',label:'Trae user',backend:'trae-cn',upstream_model:'glm-5.2'}]},
+      routes:{},unavailable_sources:0,
+      model_metadata:{'glm-5.2':{
+        id:'glm-5.2',name:'GLM-5.2',vendor:'e',credits:'x0.79 credits',
+        description_zh:'1M 上下文,擅长长程任务',description_en:'1M context, built for long-horizon tasks.',
+        max_input:1000000,max_output:48000,max_allowed_size:1000000,
+        capabilities:{images:true,tools:true,reasoning:true},reasoning_levels:['medium'],
+        default_effort:'medium',only_reasoning:true,defaults:{temperature:1},
+        tags:['craft','badge:夜间折扣:#1E90FF'],is_default:false}}});
+    if(url.endsWith('/accounts'))return jsonResponse(snapshotFixture([]));
+    if(url.endsWith('/settings'))return jsonResponse(settingsFixture());
+    return jsonResponse({});
+  }
+  startPage(document,window,fetch);await flushMany();
+  await elements['routing-tab'].dispatch('click');await flushMany();
+  const button=walk(elements['routing-list']).find(n=>n.getAttribute('aria-label')==='glm-5.2 账号冷却详情');
+  assert.ok(button);
+  await button.dispatch('click');await flushMany();
+  assert.equal(elements['cooldown-dialog'].open,true);
+  const text=walk(elements['cooldown-info']).map(n=>n.textContent).join(' ');
+  for(const value of ['glm-5.2','GLM-5.2','x0.79 credits','1M','48K','medium','temperature 1','工具调用','视觉','思考常开','1M 上下文,擅长长程任务','craft']) assert.ok(text.includes(value),`${value} missing from ${text}`);
+  assert.ok(!text.includes('badge:'),'promo badge tags are not rendered as metadata');
+  assert.ok(text.includes('WorkBuddy CN · Trae CN'),'provider sources are summarized');
 }
 
 async function verifyUnifiedAddDialog() {
@@ -2274,6 +2306,7 @@ async function verifyAccountNotes() {
   await verifyQoderProviderControls();
   await verifyCatTravelControls();
   await verifyModelRoutingTab();
+  await verifyModelRoutingDetails();
   await verifyUnifiedAddDialog();
   await verifyTraeLoginFailureKeepsPopupVisible();
   await verifyProviderModelLists();

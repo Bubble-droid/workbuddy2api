@@ -164,6 +164,14 @@
     .cooldown-badge { border-radius: 8px; padding: 4px 8px; font-size: 12px; color: var(--muted); background: var(--surface-soft); }
     .cooldown-badge[data-state="cooling"], .cooldown-badge[data-state="retrying"], .cooldown-badge[data-state="quota_exhausted"] { color: var(--danger); background: var(--danger-soft); }
     .cooldown-badge[data-state="ready"] { color: var(--success); background: var(--success-soft); }
+    .model-info-block { margin: 12px 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
+    .model-info-block h3 { margin: 0 0 8px; font-size: 14px; }
+    .model-info-list { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0; font-size: 13px; line-height: 1.5; }
+    .model-info-list dt { color: var(--muted); }
+    .model-info-list dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+    .model-info-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+    .model-capability { border-radius: 7px; padding: 2px 7px; background: var(--surface-soft); color: var(--muted); font-size: 12px; }
+    @media (max-width: 600px) { .model-info-list { grid-template-columns: minmax(0, 1fr); } .model-info-list dd { margin-bottom: 4px; } }
     .routing-switch-control { display: flex; align-items: center; gap: 4px; }
     .routing-switch-control label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
     .order-open { border: 0; padding: 4px; background: transparent; color: var(--accent); cursor: pointer; }
@@ -491,6 +499,10 @@
         <div class="modal-heading"><div><h2 id="cooldown-title"></h2>
           <p id="cooldown-description" class="section-note" data-i18n="cooldown.description">每秒刷新本地冷却和积分缓存，不主动查询上游余额。可尝试不保证模型专属额度可用。</p></div>
           <button id="cooldown-close" class="modal-close" type="button" aria-label="关闭" data-i18n-aria-label="unified.close">×</button></div>
+        <div class="model-info-block" role="group" aria-labelledby="model-info-title">
+          <h3 id="model-info-title" data-i18n="modelInfo.title">模型信息</h3>
+          <div id="cooldown-info" class="model-info"></div>
+        </div>
         <button id="cooldown-refresh" class="button small" type="button" data-i18n="cooldown.refresh">刷新状态</button>
         <p id="cooldown-status" class="settings-status" role="status" aria-live="polite"></p>
         <p id="cooldown-catalog" class="section-note"></p>
@@ -835,6 +847,13 @@
           "cooldown.history": "历史记录（当前不生效）", "cooldown.clearQuota": "额度已补充，解除额度冷却", "cooldown.clearQuotaHelp": "只解除这个账号和模型的额度冷却；不会验证上游额度，也不会解除限流或其他冷却。",
           "cooldown.until": "冷却至 {time} · 剩余 {seconds} 秒", "cooldown.expired": "最近冷却至 {time}（已到期）", "cooldown.inactive": "当前路由模式不采用此记录", "cooldown.failures": "连续失败 {count} 次", "cooldown.rule": "规则 {id}",
           "cooldown.excluded": "已从该模型的会话分配中排除。", "cooldown.exclusionInactive": "保存有排除设置；当前未启用会话自动分配，此设置不参与本次判断。", "cooldown.clear": "没有生效中的冷却记录。", "cooldown.upstreamModel": "上游模型：{model}",
+          "modelInfo.title": "模型信息", "modelInfo.unavailable": "该模型没有可用的详细元数据。",
+          "modelInfo.modelId": "模型 ID", "modelInfo.displayName": "名称", "modelInfo.vendor": "厂商", "modelInfo.credits": "积分倍率",
+          "modelInfo.context": "上下文长度", "modelInfo.output": "最大输出", "modelInfo.allowedSize": "最大请求", "modelInfo.description": "描述",
+          "modelInfo.capabilities": "能力", "modelInfo.defaultEffort": "默认档", "modelInfo.efforts": "思考档位", "modelInfo.defaults": "默认参数",
+          "modelInfo.tags": "标签", "modelInfo.sources": "来源", "modelInfo.upstream": "上游模型 ID",
+          "modelInfo.capability.default": "默认", "modelInfo.capability.tools": "工具调用", "modelInfo.capability.images": "视觉",
+          "modelInfo.capability.reasoning": "思考", "modelInfo.capability.reasoningAlways": "思考常开",
           "mapping.title": "厂商模型名称映射",
           "mapping.description": "按厂商将原始模型 ID 映射为统一名称；未配置时使用原始 ID。",
           "mapping.provider": "厂商",
@@ -1316,6 +1335,13 @@
           "cooldown.history": "Historical record (not active)", "cooldown.clearQuota": "Quota replenished: clear quota cooldown", "cooldown.clearQuotaHelp": "Clear only this account and model's quota cooldown. This does not verify quota or clear rate limits and other cooldowns.",
           "cooldown.until": "Until {time} · {seconds}s remaining", "cooldown.expired": "Last cooldown ended {time}", "cooldown.inactive": "Not used in the current routing mode", "cooldown.failures": "{count} consecutive failures", "cooldown.rule": "Rule {id}",
           "cooldown.excluded": "Excluded from this model's session allocation.", "cooldown.exclusionInactive": "An exclusion is saved, but session allocation is off, so it does not apply.", "cooldown.clear": "No effective cooldown recorded.", "cooldown.upstreamModel": "Upstream model: {model}",
+          "modelInfo.title": "Model information", "modelInfo.unavailable": "No detailed metadata is available for this model.",
+          "modelInfo.modelId": "Model ID", "modelInfo.displayName": "Display name", "modelInfo.vendor": "Vendor", "modelInfo.credits": "Credit multiplier",
+          "modelInfo.context": "Context length", "modelInfo.output": "Max output", "modelInfo.allowedSize": "Max request size", "modelInfo.description": "Description",
+          "modelInfo.capabilities": "Capabilities", "modelInfo.defaultEffort": "Default effort", "modelInfo.efforts": "Reasoning efforts", "modelInfo.defaults": "Default parameters",
+          "modelInfo.tags": "Tags", "modelInfo.sources": "Sources", "modelInfo.upstream": "Upstream model ID",
+          "modelInfo.capability.default": "Default", "modelInfo.capability.tools": "Tool calling", "modelInfo.capability.images": "Vision",
+          "modelInfo.capability.reasoning": "Reasoning", "modelInfo.capability.reasoningAlways": "Reasoning always on",
           "mapping.title": "Provider model name mappings",
           "mapping.description": "Map each provider's original model IDs to shared names. Unmapped models use their original IDs.",
           "mapping.provider": "Provider",
@@ -3977,7 +4003,7 @@
       });
       void refreshLoomy();
 
-      const routingView = {loaded: false, models: {}, routes: {}, autoSwitch: {}, autoAssign: {}, switchOrder: {}, exclusions: {}, bindingCounts: {}, mappings: {}, zeroBalanceModels: {}, expanded: null, failed: 0};
+      const routingView = {loaded: false, models: {}, modelMetadata: {}, routes: {}, autoSwitch: {}, autoAssign: {}, switchOrder: {}, exclusions: {}, bindingCounts: {}, mappings: {}, zeroBalanceModels: {}, expanded: null, failed: 0};
       let routingSaveChain = Promise.resolve();
       const routingList = document.getElementById('routing-list');
       const routingStatus = document.getElementById('routing-status');
@@ -4273,7 +4299,7 @@
         try {
           const data = await request(`/model-routing${refresh ? '?refresh=true' : ''}`);
           if (!data || !data.models || !data.routes) throw new Error('invalid routing');
-          routingView.models = data.models; routingView.routes = data.routes; routingView.autoSwitch = data.auto_switch || {}; routingView.autoAssign = data.auto_assign || {}; routingView.switchOrder = data.switch_order || {}; routingView.exclusions = data.assignment_exclusions || {}; routingView.bindingCounts = data.binding_counts || {}; routingView.mappings = data.mappings || {}; routingView.zeroBalanceModels = data.zero_balance_models || {}; routingView.failed = data.unavailable_sources || 0; routingView.catalogError = data.catalog_error || ''; routingView.loaded = true;
+          routingView.models = data.models; routingView.modelMetadata = data.model_metadata || {}; routingView.routes = data.routes; routingView.autoSwitch = data.auto_switch || {}; routingView.autoAssign = data.auto_assign || {}; routingView.switchOrder = data.switch_order || {}; routingView.exclusions = data.assignment_exclusions || {}; routingView.bindingCounts = data.binding_counts || {}; routingView.mappings = data.mappings || {}; routingView.zeroBalanceModels = data.zero_balance_models || {}; routingView.failed = data.unavailable_sources || 0; routingView.catalogError = data.catalog_error || ''; routingView.loaded = true;
           renderRouting();
         } catch (_) { routingStatus.textContent = t('routing.failed'); }
         finally { document.getElementById('routing-refresh').disabled = false; }
@@ -4392,11 +4418,65 @@
         closeSwitchOrder(); stopCooldowns(); cooldownView.model = model; cooldownView.data = null; cooldownView.error = null; cooldownView.expandedHistory.clear();
         cooldownElement('dialog').showModal(); renderCooldowns(); void loadCooldowns();
       }
+      function formatTokenLimit(value) {
+        const number = Number(value);
+        if (!Number.isFinite(number) || number <= 0) return '';
+        if (number >= 1000000) return `${Math.round(number / 100000) / 10}M`.replace(/\.0M$/, 'M');
+        if (number >= 1000) return `${Math.round(number / 1000)}K`;
+        return number.toLocaleString(state.language);
+      }
+      function renderModelInfo(model) {
+        const box = cooldownElement('info'); box.replaceChildren();
+        const meta = routingView.modelMetadata[model];
+        if (!meta) { box.append(makeText('p', 'section-note', t('modelInfo.unavailable'))); return; }
+        const list = document.createElement('dl'); list.className = 'model-info-list';
+        const add = (key, value) => {
+          if (value === null || value === undefined || value === '') return;
+          list.append(makeText('dt', '', t(key)), makeText('dd', '', String(value)));
+        };
+        const addTags = (key, tags) => {
+          if (!tags.length) return;
+          const dd = document.createElement('dd'); dd.className = 'model-info-tags';
+          for (const tag of tags) dd.append(makeText('span', 'model-capability', tag));
+          list.append(makeText('dt', '', t(key)), dd);
+        };
+        add('modelInfo.modelId', model);
+        add('modelInfo.displayName', meta.name);
+        add('modelInfo.vendor', meta.vendor);
+        add('modelInfo.credits', meta.credits);
+        add('modelInfo.context', formatTokenLimit(meta.max_input));
+        add('modelInfo.output', formatTokenLimit(meta.max_output));
+        if (meta.max_allowed_size && meta.max_allowed_size !== meta.max_input) add('modelInfo.allowedSize', formatTokenLimit(meta.max_allowed_size));
+        add('modelInfo.defaultEffort', meta.default_effort);
+        addTags('modelInfo.efforts', Array.isArray(meta.reasoning_levels) ? meta.reasoning_levels : []);
+        const capabilities = [];
+        if (meta.is_default) capabilities.push(t('modelInfo.capability.default'));
+        if (meta.capabilities?.tools) capabilities.push(t('modelInfo.capability.tools'));
+        if (meta.capabilities?.images) capabilities.push(t('modelInfo.capability.images'));
+        if (meta.capabilities?.reasoning) capabilities.push(t(meta.only_reasoning ? 'modelInfo.capability.reasoningAlways' : 'modelInfo.capability.reasoning'));
+        addTags('modelInfo.capabilities', capabilities);
+        const defaults = meta.defaults && typeof meta.defaults === 'object'
+          ? Object.entries(meta.defaults).filter(([, value]) => value !== null && value !== undefined && Number.isFinite(Number(value)))
+          : [];
+        if (defaults.length) add('modelInfo.defaults', defaults.map(([key, value]) => `${key} ${value}`).join(' · '));
+        const description = String(state.language).startsWith('zh')
+          ? (meta.description_zh || meta.description_en) : (meta.description_en || meta.description_zh);
+        add('modelInfo.description', description);
+        const tags = (Array.isArray(meta.tags) ? meta.tags : []).filter(tag => typeof tag === 'string' && !tag.startsWith('badge:'));
+        if (tags.length) add('modelInfo.tags', tags.join(' · '));
+        const options = routingView.models[model] || [];
+        const sources = [...new Set(options.map(option => providerLabel(option.provider, option.backend)).filter(Boolean))];
+        if (sources.length) add('modelInfo.sources', sources.join(' · '));
+        const upstreams = [...new Set(options.map(option => option.upstream_model).filter(value => typeof value === 'string' && value))];
+        if (upstreams.length) add('modelInfo.upstream', upstreams.join(' · '));
+        box.append(list);
+      }
       function renderCooldowns() {
         if (!cooldownView.model) return;
         const data = cooldownView.data, list = cooldownElement('list'); list.replaceChildren();
         const stamp = value => new Date(value*1000).toLocaleString(state.language,{hour12:false});
         cooldownElement('title').textContent = t('cooldown.title',{model:cooldownView.model});
+        renderModelInfo(cooldownView.model);
         cooldownElement('refresh').disabled = cooldownView.loading;
         cooldownElement('status').className = `settings-status${cooldownView.error ? ' error' : ''}`;
         cooldownElement('status').textContent = cooldownView.error ? t('cooldown.failed',{reason:cooldownView.error}) : data ? t('cooldown.summary',{
