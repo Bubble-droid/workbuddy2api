@@ -156,7 +156,7 @@ function makePageElements() {
     'switch-order-popover', 'switch-order-title', 'switch-order-close', 'switch-order-list', 'switch-order-status', 'switch-order-save', 'switch-order-reset',
     'mapping-open', 'mapping-dialog', 'mapping-close', 'mapping-scope', 'mapping-upstream', 'mapping-name', 'mapping-save', 'mapping-status', 'mapping-list',
     'zero-balance-open', 'zero-balance-dialog', 'zero-balance-close', 'zero-balance-scope', 'zero-balance-upstream', 'zero-balance-save', 'zero-balance-status', 'zero-balance-list',
-    'cooldown-dialog','cooldown-title','cooldown-close','cooldown-refresh','cooldown-status','cooldown-catalog','cooldown-info','cooldown-list',
+    'cooldown-dialog','cooldown-title','cooldown-close','cooldown-refresh','cooldown-status','cooldown-catalog','cooldown-info','cooldown-copy','cooldown-copy-status','cooldown-list',
     'policy-open','policy-dialog','policy-close','policy-reload','policy-add','policy-delete','policy-defaults','policy-status','policy-select','policy-fields',
     'policy-id','policy-provider','policy-http','policy-code','policy-type','policy-kind','policy-enabled','policy-balance','policy-retry','policy-respect','policy-interval','policy-max-retries','policy-budget','policy-action','policy-save','policy-preview',
     'policy-test-provider','policy-test-http','policy-test-code','policy-test-type','policy-test-message','policy-test-after','policy-preview-result',
@@ -541,7 +541,9 @@ async function verifyModelRoutingTab() {
 }
 
 async function verifyModelRoutingDetails() {
-  const elements=makePageElements(),document=makeDocument(elements),{window}=makeWindow(makeTimers());
+  const elements=makePageElements(),document=makeDocument(elements,makeStaticNodes(elements)),copied=[];
+  const {window}=makeWindow(makeTimers(), () => Date.now(), {navigator:{language:'zh-CN',languages:['zh-CN'],
+    clipboard:{writeText: async value => { copied.push(value); }}}});
   async function fetch(url) {
     if(url.includes('/model-routing/cooldowns?'))return jsonResponse({model:'glm-5.2',server_time:110,catalog_at:100,accounts:[]});
     if(url.endsWith('/model-routing'))return jsonResponse({
@@ -570,6 +572,12 @@ async function verifyModelRoutingDetails() {
   for(const value of ['glm-5.2','GLM-5.2','x0.79 credits','1M','48K','medium','temperature 1','工具调用','视觉','思考常开','1M 上下文,擅长长程任务','craft']) assert.ok(text.includes(value),`${value} missing from ${text}`);
   assert.ok(!text.includes('badge:'),'promo badge tags are not rendered as metadata');
   assert.ok(text.includes('WorkBuddy CN · Trae CN'),'provider sources are summarized');
+  assert.equal(elements['cooldown-copy'].textContent,'复制模型 ID');
+  await elements['cooldown-copy'].dispatch('click');await flushMany();
+  assert.deepEqual(copied,['glm-5.2']);
+  assert.equal(elements['cooldown-copy-status'].textContent,'已复制');
+  await elements['cooldown-close'].dispatch('click');
+  assert.equal(elements['cooldown-copy-status'].textContent,'');
 }
 
 async function verifyUnifiedAddDialog() {

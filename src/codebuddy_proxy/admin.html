@@ -165,7 +165,9 @@
     .cooldown-badge[data-state="cooling"], .cooldown-badge[data-state="retrying"], .cooldown-badge[data-state="quota_exhausted"] { color: var(--danger); background: var(--danger-soft); }
     .cooldown-badge[data-state="ready"] { color: var(--success); background: var(--success-soft); }
     .model-info-block { margin: 12px 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
-    .model-info-block h3 { margin: 0 0 8px; font-size: 14px; }
+    .model-info-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+    .model-info-heading h3 { margin: 0; font-size: 14px; }
+    .model-info { margin-top: 8px; }
     .model-info-list { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0; font-size: 13px; line-height: 1.5; }
     .model-info-list dt { color: var(--muted); }
     .model-info-list dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
@@ -500,7 +502,11 @@
           <p id="cooldown-description" class="section-note" data-i18n="cooldown.description">每秒刷新本地冷却和积分缓存，不主动查询上游余额。可尝试不保证模型专属额度可用。</p></div>
           <button id="cooldown-close" class="modal-close" type="button" aria-label="关闭" data-i18n-aria-label="unified.close">×</button></div>
         <div class="model-info-block" role="group" aria-labelledby="model-info-title">
-          <h3 id="model-info-title" data-i18n="modelInfo.title">模型信息</h3>
+          <div class="model-info-heading">
+            <h3 id="model-info-title" data-i18n="modelInfo.title">模型信息</h3>
+            <button id="cooldown-copy" class="button small" type="button" data-i18n="modelInfo.copy">复制模型 ID</button>
+            <span id="cooldown-copy-status" class="section-note" role="status" aria-live="polite"></span>
+          </div>
           <div id="cooldown-info" class="model-info"></div>
         </div>
         <button id="cooldown-refresh" class="button small" type="button" data-i18n="cooldown.refresh">刷新状态</button>
@@ -847,7 +853,7 @@
           "cooldown.history": "历史记录（当前不生效）", "cooldown.clearQuota": "额度已补充，解除额度冷却", "cooldown.clearQuotaHelp": "只解除这个账号和模型的额度冷却；不会验证上游额度，也不会解除限流或其他冷却。",
           "cooldown.until": "冷却至 {time} · 剩余 {seconds} 秒", "cooldown.expired": "最近冷却至 {time}（已到期）", "cooldown.inactive": "当前路由模式不采用此记录", "cooldown.failures": "连续失败 {count} 次", "cooldown.rule": "规则 {id}",
           "cooldown.excluded": "已从该模型的会话分配中排除。", "cooldown.exclusionInactive": "保存有排除设置；当前未启用会话自动分配，此设置不参与本次判断。", "cooldown.clear": "没有生效中的冷却记录。", "cooldown.upstreamModel": "上游模型：{model}",
-          "modelInfo.title": "模型信息", "modelInfo.unavailable": "该模型没有可用的详细元数据。",
+          "modelInfo.title": "模型信息", "modelInfo.copy": "复制模型 ID", "modelInfo.copied": "已复制", "modelInfo.copyFailed": "复制失败", "modelInfo.unavailable": "该模型没有可用的详细元数据。",
           "modelInfo.modelId": "模型 ID", "modelInfo.displayName": "名称", "modelInfo.vendor": "厂商", "modelInfo.credits": "积分倍率",
           "modelInfo.context": "上下文长度", "modelInfo.output": "最大输出", "modelInfo.allowedSize": "最大请求", "modelInfo.description": "描述",
           "modelInfo.capabilities": "能力", "modelInfo.defaultEffort": "默认档", "modelInfo.efforts": "思考档位", "modelInfo.defaults": "默认参数",
@@ -1335,7 +1341,7 @@
           "cooldown.history": "Historical record (not active)", "cooldown.clearQuota": "Quota replenished: clear quota cooldown", "cooldown.clearQuotaHelp": "Clear only this account and model's quota cooldown. This does not verify quota or clear rate limits and other cooldowns.",
           "cooldown.until": "Until {time} · {seconds}s remaining", "cooldown.expired": "Last cooldown ended {time}", "cooldown.inactive": "Not used in the current routing mode", "cooldown.failures": "{count} consecutive failures", "cooldown.rule": "Rule {id}",
           "cooldown.excluded": "Excluded from this model's session allocation.", "cooldown.exclusionInactive": "An exclusion is saved, but session allocation is off, so it does not apply.", "cooldown.clear": "No effective cooldown recorded.", "cooldown.upstreamModel": "Upstream model: {model}",
-          "modelInfo.title": "Model information", "modelInfo.unavailable": "No detailed metadata is available for this model.",
+          "modelInfo.title": "Model information", "modelInfo.copy": "Copy model ID", "modelInfo.copied": "Copied", "modelInfo.copyFailed": "Copy failed", "modelInfo.unavailable": "No detailed metadata is available for this model.",
           "modelInfo.modelId": "Model ID", "modelInfo.displayName": "Display name", "modelInfo.vendor": "Vendor", "modelInfo.credits": "Credit multiplier",
           "modelInfo.context": "Context length", "modelInfo.output": "Max output", "modelInfo.allowedSize": "Max request size", "modelInfo.description": "Description",
           "modelInfo.capabilities": "Capabilities", "modelInfo.defaultEffort": "Default effort", "modelInfo.efforts": "Reasoning efforts", "modelInfo.defaults": "Default parameters",
@@ -2014,6 +2020,27 @@
         button.textContent = label;
         button.addEventListener("click", action);
         return button;
+      }
+
+      async function copyText(value) {
+        const text = String(value);
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          await navigator.clipboard.writeText(text);
+          return;
+        }
+        const area = document.createElement("textarea");
+        area.value = text;
+        area.setAttribute("readonly", "");
+        area.style.position = "fixed";
+        area.style.opacity = "0";
+        if (!document.body || typeof area.select !== "function" || typeof document.execCommand !== "function") {
+          throw new Error("clipboard unavailable");
+        }
+        document.body.append(area);
+        area.select();
+        const copied = document.execCommand("copy");
+        area.remove();
+        if (!copied) throw new Error("copy rejected");
       }
 
       const accountNotes = new Map();
@@ -4413,10 +4440,18 @@
         cooldownView.generation++; window.clearTimeout(cooldownView.timer); cooldownView.timer = null;
         cooldownView.controller?.abort(); cooldownView.controller = null; cooldownView.loading = false;
       }
-      function closeCooldowns() { stopCooldowns(); cooldownView.model = null; cooldownElement('dialog').close(); }
+      function closeCooldowns() { stopCooldowns(); cooldownView.model = null; cooldownElement('copy-status').textContent = ''; cooldownElement('dialog').close(); }
       function openCooldowns(model) {
         closeSwitchOrder(); stopCooldowns(); cooldownView.model = model; cooldownView.data = null; cooldownView.error = null; cooldownView.expandedHistory.clear();
+        cooldownElement('copy-status').textContent = '';
         cooldownElement('dialog').showModal(); renderCooldowns(); void loadCooldowns();
+      }
+      async function copyModelId() {
+        const model = cooldownView.model;
+        if (!model) return;
+        const status = cooldownElement('copy-status');
+        try { await copyText(model); status.textContent = t('modelInfo.copied'); }
+        catch (_) { status.textContent = t('modelInfo.copyFailed'); }
       }
       function formatTokenLimit(value) {
         const number = Number(value);
@@ -4552,6 +4587,7 @@
         }
       }
       cooldownElement('close').addEventListener('click',closeCooldowns);
+      cooldownElement('copy').addEventListener('click',copyModelId);
       cooldownElement('refresh').addEventListener('click',loadCooldowns);
       cooldownElement('dialog').addEventListener('close',() => { stopCooldowns(); cooldownView.model = null; });
       cooldownElement('dialog').addEventListener('cancel',event => { event.preventDefault(); closeCooldowns(); });
