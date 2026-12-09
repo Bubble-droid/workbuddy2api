@@ -151,8 +151,13 @@
     }
     .routing-list { display: grid; gap: 10px; }
     .routing-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 1fr); align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
-    .routing-model-row { grid-template-columns: minmax(0, 1fr) minmax(160px, 1fr) auto auto auto; }
+    .routing-model-row { grid-template-columns: minmax(0, 1fr) minmax(160px, 1fr) auto auto auto auto; }
     .routing-model-row > strong { min-width: 0; overflow-wrap: anywhere; }
+    .routing-price { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+    .routing-price-effective { color: var(--text); font-weight: 600; }
+    .routing-price s { color: var(--muted); opacity: .7; }
+    .model-promo-tag { border-radius: 7px; padding: 2px 7px; background: var(--success-soft); color: var(--success); font-size: 11px; }
+    .model-promo-tag.warn { background: var(--warn-soft, var(--surface-soft)); }
     #cooldown-dialog .modal-heading > div { min-width: 0; overflow-wrap: anywhere; }
     .routing-row-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
     .assignment-counts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); }
@@ -492,6 +497,12 @@
             <button id="routing-refresh" class="button small" type="button" data-i18n="routing.refresh">刷新模型</button></div></div>
         <div class="routing-row"><label for="routing-default-account" data-i18n="routing.defaultAccount">WorkBuddy 默认账号</label><select id="routing-default-account"></select></div>
         <div class="routing-row"><label for="routing-default-trae" data-i18n="routing.defaultTrae">Trae CN 默认账号</label><select id="routing-default-trae"></select></div>
+        <div class="routing-row"><label for="routing-sort" data-i18n="routing.sortLabel">排序</label><select id="routing-sort">
+          <option value="name" data-i18n="routing.sortName">模型 ID（A→Z）</option>
+          <option value="price" data-i18n="routing.sortPrice">当前生效价（低→高）</option>
+          <option value="context" data-i18n="routing.sortContext">上下文长度（大→小）</option>
+          <option value="output" data-i18n="routing.sortOutput">最大输出（大→小）</option>
+        </select></div>
         <p id="routing-status" class="settings-status" role="status" aria-live="polite"></p>
         <div id="routing-list" class="routing-list"></div>
       </section>
@@ -791,6 +802,7 @@
           "routing.orderDown": "下移 {account}",
           "routing.orderEmpty": "暂未取得此模型的候选账号，请刷新模型列表。",
           "routing.autoAssign": "按会话自动分配",
+          "routing.sortLabel": "排序", "routing.sortName": "模型 ID（A→Z）", "routing.sortPrice": "当前生效价（低→高）", "routing.sortContext": "上下文长度（大→小）", "routing.sortOutput": "最大输出（大→小）",
           "qoder.auto": "自动签到（10:05 / 21:00）",
           "dumate.title": "关联 DuMate 账号",
           "dumate.description": "可以在运行代理的电脑上使用浏览器登录，也可以关联已登录的桌面账号。",
@@ -854,7 +866,8 @@
           "cooldown.until": "冷却至 {time} · 剩余 {seconds} 秒", "cooldown.expired": "最近冷却至 {time}（已到期）", "cooldown.inactive": "当前路由模式不采用此记录", "cooldown.failures": "连续失败 {count} 次", "cooldown.rule": "规则 {id}",
           "cooldown.excluded": "已从该模型的会话分配中排除。", "cooldown.exclusionInactive": "保存有排除设置；当前未启用会话自动分配，此设置不参与本次判断。", "cooldown.clear": "没有生效中的冷却记录。", "cooldown.upstreamModel": "上游模型：{model}",
           "modelInfo.title": "模型信息", "modelInfo.copy": "复制模型 ID", "modelInfo.copied": "已复制", "modelInfo.copyFailed": "复制失败", "modelInfo.unavailable": "该模型没有可用的详细元数据。",
-          "modelInfo.modelId": "模型 ID", "modelInfo.displayName": "名称", "modelInfo.vendor": "厂商", "modelInfo.credits": "积分倍率",
+          "modelInfo.modelId": "模型 ID", "modelInfo.displayName": "名称", "modelInfo.vendor": "厂商", "modelInfo.credits": "牌价倍率",
+          "modelInfo.effectivePrice": "当前生效价",
           "modelInfo.context": "上下文长度", "modelInfo.output": "最大输出", "modelInfo.allowedSize": "最大请求", "modelInfo.description": "描述",
           "modelInfo.capabilities": "能力", "modelInfo.defaultEffort": "默认档", "modelInfo.efforts": "思考档位", "modelInfo.defaults": "默认参数",
           "modelInfo.tags": "标签", "modelInfo.sources": "来源", "modelInfo.upstream": "上游模型 ID",
@@ -1279,6 +1292,7 @@
           "routing.orderDown": "Move {account} down",
           "routing.orderEmpty": "No model candidates available. Refresh the model list.",
           "routing.autoAssign": "Assign by session",
+          "routing.sortLabel": "Sort", "routing.sortName": "Model ID (A→Z)", "routing.sortPrice": "Effective price (low→high)", "routing.sortContext": "Context length (high→low)", "routing.sortOutput": "Max output (high→low)",
           "qoder.auto": "Automatic check-in (10:05 / 21:00 UTC+8)",
           "dumate.title": "Link a DuMate account",
           "dumate.description": "Sign in with a browser on the computer running the proxy, or link a signed-in desktop account.",
@@ -1342,7 +1356,8 @@
           "cooldown.until": "Until {time} · {seconds}s remaining", "cooldown.expired": "Last cooldown ended {time}", "cooldown.inactive": "Not used in the current routing mode", "cooldown.failures": "{count} consecutive failures", "cooldown.rule": "Rule {id}",
           "cooldown.excluded": "Excluded from this model's session allocation.", "cooldown.exclusionInactive": "An exclusion is saved, but session allocation is off, so it does not apply.", "cooldown.clear": "No effective cooldown recorded.", "cooldown.upstreamModel": "Upstream model: {model}",
           "modelInfo.title": "Model information", "modelInfo.copy": "Copy model ID", "modelInfo.copied": "Copied", "modelInfo.copyFailed": "Copy failed", "modelInfo.unavailable": "No detailed metadata is available for this model.",
-          "modelInfo.modelId": "Model ID", "modelInfo.displayName": "Display name", "modelInfo.vendor": "Vendor", "modelInfo.credits": "Credit multiplier",
+          "modelInfo.modelId": "Model ID", "modelInfo.displayName": "Display name", "modelInfo.vendor": "Vendor", "modelInfo.credits": "List price",
+          "modelInfo.effectivePrice": "Effective price",
           "modelInfo.context": "Context length", "modelInfo.output": "Max output", "modelInfo.allowedSize": "Max request size", "modelInfo.description": "Description",
           "modelInfo.capabilities": "Capabilities", "modelInfo.defaultEffort": "Default effort", "modelInfo.efforts": "Reasoning efforts", "modelInfo.defaults": "Default parameters",
           "modelInfo.tags": "Tags", "modelInfo.sources": "Sources", "modelInfo.upstream": "Upstream model ID",
@@ -4030,7 +4045,7 @@
       });
       void refreshLoomy();
 
-      const routingView = {loaded: false, models: {}, modelMetadata: {}, routes: {}, autoSwitch: {}, autoAssign: {}, switchOrder: {}, exclusions: {}, bindingCounts: {}, mappings: {}, zeroBalanceModels: {}, expanded: null, failed: 0};
+      const routingView = {loaded: false, models: {}, modelMetadata: {}, modelPromotions: {}, sort: 'name', routes: {}, autoSwitch: {}, autoAssign: {}, switchOrder: {}, exclusions: {}, bindingCounts: {}, mappings: {}, zeroBalanceModels: {}, expanded: null, failed: 0};
       let routingSaveChain = Promise.resolve();
       const routingList = document.getElementById('routing-list');
       const routingStatus = document.getElementById('routing-status');
@@ -4197,11 +4212,17 @@
         }
         traeDefault.disabled = !traeAccounts || !traeAccounts.length;
         traeDefault.value = traeActiveAccountId || '';
-        const names = [...new Set([...Object.keys(routingView.models), ...Object.keys(routingView.routes), ...Object.keys(routingView.autoSwitch), ...Object.keys(routingView.autoAssign)])].sort();
+        let names = [...new Set([...Object.keys(routingView.models), ...Object.keys(routingView.routes), ...Object.keys(routingView.autoSwitch), ...Object.keys(routingView.autoAssign)])];
+        const number = value => { const n = Number(value); return Number.isFinite(n) ? n : 0; };
+        if (routingView.sort === 'price') names.sort((a, b) => rateValue(effectiveRate(a)) - rateValue(effectiveRate(b)) || a.localeCompare(b));
+        else if (routingView.sort === 'context') names.sort((a, b) => number((routingView.modelMetadata[b] || {}).max_input) - number((routingView.modelMetadata[a] || {}).max_input) || a.localeCompare(b));
+        else if (routingView.sort === 'output') names.sort((a, b) => number((routingView.modelMetadata[b] || {}).max_output) - number((routingView.modelMetadata[a] || {}).max_output) || a.localeCompare(b));
+        else names.sort((a, b) => a.localeCompare(b));
         routingStatus.textContent = routingView.catalogError || t('routing.ready', {count: names.length, failed: routingView.failed});
         for (const name of names) {
           const row = document.createElement('div'); row.className = 'routing-row routing-model-row';
           row.append(makeText('strong', '', name));
+          row.append(priceNode(name));
           const select = document.createElement('select'); select.setAttribute('aria-label', name);
           const none = document.createElement('option'); none.value = ''; none.textContent = t('routing.default'); select.append(none);
           const options = routingView.models[name] || [];
@@ -4326,7 +4347,7 @@
         try {
           const data = await request(`/model-routing${refresh ? '?refresh=true' : ''}`);
           if (!data || !data.models || !data.routes) throw new Error('invalid routing');
-          routingView.models = data.models; routingView.modelMetadata = data.model_metadata || {}; routingView.routes = data.routes; routingView.autoSwitch = data.auto_switch || {}; routingView.autoAssign = data.auto_assign || {}; routingView.switchOrder = data.switch_order || {}; routingView.exclusions = data.assignment_exclusions || {}; routingView.bindingCounts = data.binding_counts || {}; routingView.mappings = data.mappings || {}; routingView.zeroBalanceModels = data.zero_balance_models || {}; routingView.failed = data.unavailable_sources || 0; routingView.catalogError = data.catalog_error || ''; routingView.loaded = true;
+          routingView.models = data.models; routingView.modelMetadata = data.model_metadata || {}; routingView.modelPromotions = data.model_promotions || {}; routingView.routes = data.routes; routingView.autoSwitch = data.auto_switch || {}; routingView.autoAssign = data.auto_assign || {}; routingView.switchOrder = data.switch_order || {}; routingView.exclusions = data.assignment_exclusions || {}; routingView.bindingCounts = data.binding_counts || {}; routingView.mappings = data.mappings || {}; routingView.zeroBalanceModels = data.zero_balance_models || {}; routingView.failed = data.unavailable_sources || 0; routingView.catalogError = data.catalog_error || ''; routingView.loaded = true;
           renderRouting();
         } catch (_) { routingStatus.textContent = t('routing.failed'); }
         finally { document.getElementById('routing-refresh').disabled = false; }
@@ -4460,6 +4481,36 @@
         if (number >= 1000) return `${Math.round(number / 1000)}K`;
         return number.toLocaleString(state.language);
       }
+      function rateValue(raw) {
+        if (raw === null || raw === undefined || raw === '') return Infinity;
+        const number = parseFloat(String(raw).replace(/[^\d.]/g, ''));
+        return Number.isFinite(number) ? number : Infinity;
+      }
+      function effectiveRate(model) {
+        const promo = routingView.modelPromotions[model] || {};
+        if (promo.promo_credits) return promo.promo_credits;
+        return (routingView.modelMetadata[model] || {}).credits || null;
+      }
+      function priceNode(model) {
+        const meta = routingView.modelMetadata[model] || {};
+        const promo = routingView.modelPromotions[model] || {};
+        const effective = effectiveRate(model);
+        const wrap = document.createElement('span'); wrap.className = 'routing-price';
+        if (!effective && !promo.promo_label) { wrap.append(makeText('span', '', '—')); return wrap; }
+        if (promo.promo_factor !== null && promo.promo_factor !== undefined && promo.promo_credits) {
+          wrap.append(makeText('span', 'routing-price-effective', promo.promo_credits));
+          if (promo.promo_label) wrap.append(makeText('span', 'model-promo-tag', promo.promo_label));
+          if (meta.credits) wrap.append(makeText('s', '', meta.credits));
+          if (promo.promo_note) wrap.setAttribute('title', promo.promo_note);
+        } else if (promo.promo_label) {
+          wrap.append(makeText('span', '', effective || '—'));
+          wrap.append(makeText('span', 'model-promo-tag warn', promo.promo_label));
+          if (promo.promo_note) wrap.setAttribute('title', promo.promo_note);
+        } else {
+          wrap.append(makeText('span', '', effective));
+        }
+        return wrap;
+      }
       function renderModelInfo(model) {
         const box = cooldownElement('info'); box.replaceChildren();
         const meta = routingView.modelMetadata[model];
@@ -4479,6 +4530,12 @@
         add('modelInfo.displayName', meta.name);
         add('modelInfo.vendor', meta.vendor);
         add('modelInfo.credits', meta.credits);
+        const promo = routingView.modelPromotions[model] || {};
+        const effective = effectiveRate(model);
+        if (effective && (promo.promo_credits || promo.promo_label)) {
+          const value = promo.promo_label ? `${effective} · ${promo.promo_label}` : effective;
+          list.append(makeText('dt', '', t('modelInfo.effectivePrice')), makeText('dd', '', value));
+        }
         add('modelInfo.context', formatTokenLimit(meta.max_input));
         add('modelInfo.output', formatTokenLimit(meta.max_output));
         if (meta.max_allowed_size && meta.max_allowed_size !== meta.max_input) add('modelInfo.allowedSize', formatTokenLimit(meta.max_allowed_size));
@@ -4864,6 +4921,7 @@
         if (currentTab === 'overview') { stopOverview(); void refreshOverviewView(); }
       });
       document.getElementById('routing-refresh').addEventListener('click', () => loadRouting(true));
+      document.getElementById('routing-sort').addEventListener('change', event => { routingView.sort = event.target.value; renderRouting(); });
       document.getElementById('routing-default-account').addEventListener('change', async (event) => {
         const select = event.target; select.disabled = true;
         try {

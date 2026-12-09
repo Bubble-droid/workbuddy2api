@@ -152,7 +152,7 @@ function makePageElements() {
     'auto-checkin-toggle', 'checkin-settings-status', 'travel-auto', 'travel-message', 'sync-status', 'language-select',
     'trae-list', 'trae-message', 'trae-login-status', 'trae-login-link', 'trae-cancel',
     'trae-auto', 'trae-add', 'qoder-add', 'qoder-global-add', 'qoder-list', 'qoder-login-status', 'qoder-login-link', 'qoder-cancel', 'loomy-list', 'loomy-login', 'loomy-close', 'loomy-status', 'loomy-verification', 'loomy-phone', 'loomy-code', 'loomy-add', 'loomy-send', 'loomy-submit', 'loomy-reward-dialog', 'loomy-reward-close', 'loomy-reward-status', 'loomy-reward-frame', 'dumate-add', 'dumate-list', 'dumate-login', 'dumate-profile', 'dumate-status', 'dumate-submit', 'dumate-close', 'dumate-web-start', 'dumate-web-cancel', 'codearts-add', 'codearts-list', 'codearts-login', 'codearts-profile', 'codearts-status', 'codearts-submit', 'codearts-close', 'codearts-oauth-start', 'codearts-oauth-link', 'codearts-oauth-cancel', 'add-account-button', 'add-account-dialog', 'add-dialog-close', 'add-workbuddy-global',
-    'accounts-tab', 'routing-tab', 'accounts-panel', 'routing-panel', 'routing-refresh', 'routing-status', 'routing-list', 'routing-default-account', 'routing-default-trae',
+    'accounts-tab', 'routing-tab', 'accounts-panel', 'routing-panel', 'routing-refresh', 'routing-status', 'routing-list', 'routing-default-account', 'routing-default-trae', 'routing-sort',
     'switch-order-popover', 'switch-order-title', 'switch-order-close', 'switch-order-list', 'switch-order-status', 'switch-order-save', 'switch-order-reset',
     'mapping-open', 'mapping-dialog', 'mapping-close', 'mapping-scope', 'mapping-upstream', 'mapping-name', 'mapping-save', 'mapping-status', 'mapping-list',
     'zero-balance-open', 'zero-balance-dialog', 'zero-balance-close', 'zero-balance-scope', 'zero-balance-upstream', 'zero-balance-save', 'zero-balance-status', 'zero-balance-list',
@@ -167,7 +167,7 @@ function makePageElements() {
     'overview-chart', 'overview-chart-grid', 'overview-chart-axis', 'overview-chart-path', 'overview-chart-input', 'overview-chart-max', 'overview-chart-input-max', 'overview-chart-input-zero', 'overview-chart-start', 'overview-chart-end', 'overview-accounts'
   ];
   const elements = Object.fromEntries(ids.map((id) => [id, new Element(
-    id === 'associate-button' ? 'button' : id === 'language-select' ? 'select' : 'div', id
+    id === 'associate-button' ? 'button' : (id === 'language-select' || id === 'routing-sort') ? 'select' : 'div', id
   )]));
   const label = new Element('span');
   label.textContent = '关联所选区域';
@@ -540,6 +540,54 @@ async function verifyModelRoutingTab() {
   assert.equal(accountChecks[1].checked, true);
 }
 
+async function verifyModelRoutingPriceAndSort() {
+  const elements=makePageElements(),document=makeDocument(elements),{window}=makeWindow(makeTimers());
+  const modelEntry = id => [{provider:'workbuddy',account_id:id,label:id,backend:'global'}];
+  async function fetch(url) {
+    if(url.includes('/model-routing'))return jsonResponse({
+      models:{alpha:modelEntry('a'),beta:modelEntry('b'),gamma:modelEntry('g')}, routes:{}, unavailable_sources:0,
+      model_metadata:{
+        alpha:{id:'alpha',name:'Alpha',credits:'x4.00',max_input:1000000,max_output:64000},
+        beta:{id:'beta',name:'Beta',credits:'x1.00',max_input:500000,max_output:32000},
+        gamma:{id:'gamma',name:'Gamma',credits:'x2.00',max_input:2000000,max_output:128000}},
+      model_promotions:{
+        alpha:{promo_credits:'0.50x',promo_factor:0.5,promo_label:'夜间五折',promo_note:'23:00-7:50'},
+        beta:{promo_label:'错峰使用',promo_note:'错峰时段'}}});
+    if(url.endsWith('/accounts'))return jsonResponse(snapshotFixture([]));
+    if(url.endsWith('/settings'))return jsonResponse(settingsFixture());
+    return jsonResponse({});
+  }
+  startPage(document,window,fetch);await flushMany();
+  await elements['routing-tab'].dispatch('click');await flushMany();
+  const names=()=>walk(elements['routing-list']).filter(n=>n.tagName==='STRONG').map(n=>n.textContent);
+  assert.deepEqual(names(),['alpha','beta','gamma']);
+  // effective price: alpha shows promo price + label + struck-through list price
+  const alphaPrice=walk(elements['routing-list']).find(n=>n.className==='routing-price');
+  const alphaText=walk(alphaPrice).map(n=>n.textContent).join(' ');
+  assert.ok(alphaText.includes('0.50x')&&alphaText.includes('夜间五折')&&alphaText.includes('x4.00'),alphaText);
+  assert.equal(alphaPrice.getAttribute('title'),'23:00-7:50');
+  // beta badge-only: list price + label, no discount
+  const betaRow=walk(elements['routing-list']).find(n=>n.className.split(/\s+/).includes('routing-model-row')&&walk(n).some(c=>c.textContent==='beta'));
+  const betaPrice=walk(betaRow).find(n=>n.className==='routing-price');
+  const betaText=walk(betaPrice).map(n=>n.textContent).join(' ');
+  assert.ok(betaText.includes('x1.00')&&betaText.includes('错峰使用')&&!betaText.includes('0.'),betaText);
+  // sorting by effective price: alpha(0.5) < beta(1) < gamma(2)
+  elements['routing-sort'].value='price';
+  await elements['routing-sort'].dispatch('change');await flushMany();
+  assert.deepEqual(names(),['alpha','beta','gamma']);
+  // context descending: gamma(2M) > alpha(1M) > beta(500K)
+  elements['routing-sort'].value='context';
+  await elements['routing-sort'].dispatch('change');await flushMany();
+  assert.deepEqual(names(),['gamma','alpha','beta']);
+  // output descending: gamma(128K) > alpha(64K) > beta(32K)
+  elements['routing-sort'].value='output';
+  await elements['routing-sort'].dispatch('change');await flushMany();
+  assert.deepEqual(names(),['gamma','alpha','beta']);
+  elements['routing-sort'].value='name';
+  await elements['routing-sort'].dispatch('change');await flushMany();
+  assert.deepEqual(names(),['alpha','beta','gamma']);
+}
+
 async function verifyModelRoutingDetails() {
   const elements=makePageElements(),document=makeDocument(elements,makeStaticNodes(elements)),copied=[];
   const {window}=makeWindow(makeTimers(), () => Date.now(), {navigator:{language:'zh-CN',languages:['zh-CN'],
@@ -551,6 +599,7 @@ async function verifyModelRoutingDetails() {
         {provider:'workbuddy',account_id:'wb',label:'WB user',backend:'domestic'},
         {provider:'trae',account_id:'tr',label:'Trae user',backend:'trae-cn',upstream_model:'glm-5.2'}]},
       routes:{},unavailable_sources:0,
+      model_promotions:{'glm-5.2':{promo_credits:'0.50x',promo_factor:0.5,promo_label:'夜间五折',promo_note:'23:00-7:50'}},
       model_metadata:{'glm-5.2':{
         id:'glm-5.2',name:'GLM-5.2',vendor:'e',credits:'x0.79 credits',
         description_zh:'1M 上下文,擅长长程任务',description_en:'1M context, built for long-horizon tasks.',
@@ -569,7 +618,7 @@ async function verifyModelRoutingDetails() {
   await button.dispatch('click');await flushMany();
   assert.equal(elements['cooldown-dialog'].open,true);
   const text=walk(elements['cooldown-info']).map(n=>n.textContent).join(' ');
-  for(const value of ['glm-5.2','GLM-5.2','x0.79 credits','1M','48K','medium','temperature 1','工具调用','视觉','思考常开','1M 上下文,擅长长程任务','craft']) assert.ok(text.includes(value),`${value} missing from ${text}`);
+  for(const value of ['glm-5.2','GLM-5.2','x0.79 credits','0.50x','夜间五折','当前生效价','1M','48K','medium','temperature 1','工具调用','视觉','思考常开','1M 上下文,擅长长程任务','craft']) assert.ok(text.includes(value),`${value} missing from ${text}`);
   assert.ok(!text.includes('badge:'),'promo badge tags are not rendered as metadata');
   assert.ok(text.includes('WorkBuddy CN · Trae CN'),'provider sources are summarized');
   assert.equal(elements['cooldown-copy'].textContent,'复制模型 ID');
@@ -2314,6 +2363,7 @@ async function verifyAccountNotes() {
   await verifyQoderProviderControls();
   await verifyCatTravelControls();
   await verifyModelRoutingTab();
+  await verifyModelRoutingPriceAndSort();
   await verifyModelRoutingDetails();
   await verifyUnifiedAddDialog();
   await verifyTraeLoginFailureKeepsPopupVisible();
